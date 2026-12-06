@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { io, Socket } from "socket.io-client";
-import { api, getToken, setToken, Task, Workspace, Project } from "../lib/api";
-import { Activity, Bell, Blocks, CalendarDays, Check, ChevronDown, CircleHelp, Command, Filter, LayoutDashboard, ListTodo, LogOut, Plus, Search, Settings, Users, Zap, MoreHorizontal, Clock3, MessageSquare, ArrowUpRight, Menu, X } from "lucide-react";
+import { api, getToken, setToken, Task, Workspace, Project, User } from "../lib/api";
+import { Activity, Bell, Blocks, CalendarDays, Check, ChevronDown, CircleHelp, Command, Filter, LayoutDashboard, ListTodo, LogOut, Plus, Search, Settings, Users, Zap, MoreHorizontal, Clock3, MessageSquare, ArrowUpRight, Menu, X, ChevronRight } from "lucide-react";
+import { TeamView } from "./components/TeamView";
 
 const columns = [
   { id: "BACKLOG", title: "Backlog", tone: "slate" },
@@ -11,6 +12,8 @@ const columns = [
   { id: "IN_REVIEW", title: "In review", tone: "amber" },
   { id: "DONE", title: "Done", tone: "green" }
 ] as const;
+
+type View = "overview" | "tasks" | "roadmap" | "team";
 
 export default function Home() {
   const [token, setAuth] = useState("");
@@ -30,6 +33,8 @@ export default function Home() {
   const [email, setEmail] = useState("demo@teamflow.local");
   const [password, setPassword] = useState("DemoPass123!");
   const [mobileNav, setMobileNav] = useState(false);
+  const [view, setView] = useState<View>("overview");
+  const [user, setUser] = useState<User | null>(null);
 
   async function loadBoard(auth = token) {
     if (!auth) return;
@@ -54,6 +59,10 @@ export default function Home() {
     if (existing) { setAuth(existing); }
   }, []);
   useEffect(() => { if (token) loadBoard(token); }, [token]);
+  useEffect(() => {
+    if (!token) return;
+    api<User>("/api/me", token).then(setUser).catch(() => setUser(null));
+  }, [token]);
   useEffect(() => {
     if (!token || !workspace) return;
     const socket: Socket = io(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000", { auth: { token } });
@@ -100,29 +109,63 @@ export default function Home() {
       <button className="workspace-switch" onClick={()=>setMenu(!menu)}><span className="workspace-avatar">P</span><span><b>{workspace?.name ?? "Loading…"}</b><small>Free workspace</small></span><ChevronDown size={15}/></button>
       {menu && <div className="switch-menu"><span>Current workspace</span><b>{workspace?.name}</b><small>Workspace settings coming soon</small></div>}
       <div className="nav-label">WORKSPACE</div>
-      <nav><a className="nav-item active"><LayoutDashboard size={17}/> Overview <span className="nav-shortcut">⌘ 1</span></a><a className="nav-item"><ListTodo size={17}/> My tasks <span className="count-pill">{tasks.length}</span></a><a className="nav-item"><CalendarDays size={17}/> Roadmap</a><a className="nav-item"><Users size={17}/> Team</a></nav>
+      <nav>
+        <button className={`nav-item ${view==="overview"?"active":""}`} onClick={()=>setView("overview")}><LayoutDashboard size={17}/> Overview <span className="nav-shortcut">⌘ 1</span></button>
+        <button className={`nav-item ${view==="tasks"?"active":""}`} onClick={()=>setView("tasks")}><ListTodo size={17}/> My tasks <span className="count-pill">{tasks.length}</span></button>
+        <button className={`nav-item ${view==="roadmap"?"active":""}`} onClick={()=>setView("roadmap")}><CalendarDays size={17}/> Roadmap</button>
+        <button className={`nav-item ${view==="team"?"active":""}`} onClick={()=>setView("team")}><Users size={17}/> Team</button>
+      </nav>
       <div className="nav-label project-label">YOUR PROJECTS <button className="tiny-plus" onClick={()=>setNotice("Create projects through the workspace API.")}><Plus size={14}/></button></div>
       <nav>{projects.map(p=><button key={p.id} onClick={()=>{setProject(p); api<Task[]>(`/api/projects/${p.id}/tasks`,token).then(setTasks); setMobileNav(false);}} className={`nav-item project-nav ${project?.id===p.id?"selected":""}`}><span className="project-glyph">{p.key.slice(0,1)}</span>{p.name}<MoreHorizontal size={15}/></button>)}</nav>
-      <div className="sidebar-bottom"><div className="upgrade-card"><div className="upgrade-icon"><Zap size={15}/></div><b>Keep momentum</b><p>Your team is making great progress. Keep it up!</p><button onClick={()=>setNotice("You're already on the TeamFlow demo workspace.")}>Explore workspace <ArrowUpRight size={13}/></button></div><button className="profile-row" onClick={logout}><div className="profile-avatar">AM</div><span><b>Alex Morgan</b><small>Workspace owner</small></span><LogOut size={16}/></button></div>
+      <div className="sidebar-bottom"><div className="upgrade-card"><div className="upgrade-icon"><Zap size={15}/></div><b>Keep momentum</b><p>Your team is making great progress. Keep it up!</p><button onClick={()=>setNotice("You're already on the TeamFlow demo workspace.")}>Explore workspace <ArrowUpRight size={13}/></button></div><button className="profile-row" onClick={logout}><div className="profile-avatar">{user?.name?.split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase() ?? "AM"}</div><span><b>{user?.name ?? "Alex Morgan"}</b><small>{workspace?.role === "OWNER" ? "Workspace owner" : workspace?.role === "ADMIN" ? "Workspace admin" : workspace?.role === "MEMBER" ? "Member" : "Viewer"}</small></span><LogOut size={16}/></button></div>
     </aside>
     <section className="main-area">
-      <header className="topbar"><div className="breadcrumbs"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><span>Workspace</span><b>/</b><strong>{project?.name ?? "Overview"}</strong></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search tasks…" value={query} onChange={e=>setQuery(e.target.value)}/><kbd>⌘ K</kbd></div><button className="icon-btn notification-btn" onClick={()=>setNotice("You're all caught up — no new notifications.")}><Bell size={18}/><i/></button><button className="help-btn" onClick={()=>setNotice("Tip: move a task using the status menu on each card.")}><CircleHelp size={17}/></button><div className="top-avatar">AM</div></div></header>
+      <header className="topbar"><div className="breadcrumbs"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><span>Workspace</span><b>/</b><strong>{project?.name ?? "Overview"}</strong></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search tasks…" value={query} onChange={e=>setQuery(e.target.value)}/><kbd>⌘ K</kbd></div><button className="icon-btn notification-btn" onClick={()=>setNotice("You're all caught up — no new notifications.")}><Bell size={18}/><i/></button><button className="help-btn" onClick={()=>setNotice("Tip: move a task using the status menu on each card.")}><CircleHelp size={17}/></button><div className="top-avatar">{user?.name?.split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase() ?? "AM"}</div></div></header>
       <div className="content">
-        <div className="welcome-row"><div><p className="eyebrow">MONDAY, PRODUCTIVITY MODE</p><h1>Good morning, Alex <span>✳</span></h1><p className="muted">Here's what's happening across your workspace today.</p></div><button className="primary" onClick={()=>setModal(true)}><Plus size={17}/> Create task</button></div>
-        {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
-        <div className="stats-grid">
-          <div className="stat-card"><div className="stat-head"><span>Total tasks</span><span className="stat-icon purple"><ListTodo size={17}/></span></div><strong>{tasks.length}</strong><small><span className="positive">↗ 12%</span> vs. last month</small><div className="sparkline purple-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div></div>
-          <div className="stat-card"><div className="stat-head"><span>In progress</span><span className="stat-icon blue"><Activity size={17}/></span></div><strong>{inProgress}</strong><small><span className="positive">On track</span> this sprint</small><div className="mini-bars"><i/><i/><i/><i/><i/><i/><i/></div></div>
-          <div className="stat-card"><div className="stat-head"><span>Completed</span><span className="stat-icon green"><Check size={17}/></span></div><strong>{done}</strong><small><span className="positive">{completion}%</span> completion rate</small><div className="progress stat-progress"><i style={{width:`${completion}%`}}/></div></div>
-          <div className="stat-card"><div className="stat-head"><span>Team members</span><span className="stat-icon orange"><Users size={17}/></span></div><strong>04</strong><small><span className="positive">All active</span> this week</small><div className="avatar-stack stat-avatars"><b>AM</b><b>JK</b><b>SL</b><b>RT</b></div></div>
-        </div>
-        <section className="board-section">
-          <div className="section-heading"><div><h2>Project board</h2><p className="muted">{project?.name ?? "Select a project"} <span className="bullet">·</span> Sprint 08 <span className="live-pill"><i/> Live</span></p></div><div className="board-actions"><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">All priorities</option><option value="URGENT">Urgent</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option></select><button className="secondary" onClick={()=>setNotice("Showing tasks matching your current filters.")}><Filter size={15}/> Filter</button><button className="primary small-primary" onClick={()=>setModal(true)}><Plus size={16}/> Add task</button></div></div>
-          <div className="kanban">
-            {columns.map(col=>{const items=visible.filter(t=>t.status===col.id);return <div className="kanban-column" key={col.id}><div className="column-head"><span className={`column-dot ${col.tone}`}/><b>{col.title}</b><span className="column-count">{items.length}</span><button className="icon-btn"><MoreHorizontal size={16}/></button></div><div className="task-list">{items.map(task=><article className="task-card" key={task.id}><div className="task-card-top"><span className="task-key">{project?.key ?? "TASK"}-{task.id.slice(-3).toUpperCase()}</span><button className="icon-btn"><MoreHorizontal size={15}/></button></div><h3>{task.title}</h3>{task.description && <p>{task.description}</p>}<div className="task-tags"><span className={`priority ${task.priority.toLowerCase()}`}><i/>{task.priority.toLowerCase()}</span>{task.labels?.slice(0,2).map(label=><span className="label-tag" key={label}>{label}</span>)}</div><div className="task-footer"><div className="assignee">{task.assignee ? task.assignee.name.split(" ").map(x=>x[0]).join("").slice(0,2) : "—"}</div><span className="task-meta"><MessageSquare size={13}/> {task._count?.comments ?? 0}</span><select aria-label={`Move ${task.title}`} value={task.status} onChange={e=>moveTask(task,e.target.value)}><option value="BACKLOG">Backlog</option><option value="TODO">To do</option><option value="IN_PROGRESS">In progress</option><option value="IN_REVIEW">In review</option><option value="DONE">Done</option></select></div></article>)}
-              <button className="add-card" onClick={()=>setModal(true)}><Plus size={15}/> Add task</button></div></div>})}
+        {view === "overview" && (
+          <>
+            <div className="welcome-row"><div><p className="eyebrow">MONDAY, PRODUCTIVITY MODE</p><h1>Good morning, {user?.name?.split(" ")[0] ?? "Alex"} <span>✳</span></h1><p className="muted">Here's what's happening across your workspace today.</p></div><button className="primary" onClick={()=>setModal(true)}><Plus size={17}/> Create task</button></div>
+            {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
+            <div className="stats-grid">
+              <div className="stat-card"><div className="stat-head"><span>Total tasks</span><span className="stat-icon purple"><ListTodo size={17}/></span></div><strong>{tasks.length}</strong><small><span className="positive">↗ 12%</span> vs. last month</small><div className="sparkline purple-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div></div>
+              <div className="stat-card"><div className="stat-head"><span>In progress</span><span className="stat-icon blue"><Activity size={17}/></span></div><strong>{inProgress}</strong><small><span className="positive">On track</span> this sprint</small><div className="mini-bars"><i/><i/><i/><i/><i/><i/><i/></div></div>
+              <div className="stat-card"><div className="stat-head"><span>Completed</span><span className="stat-icon green"><Check size={17}/></span></div><strong>{done}</strong><small><span className="positive">{completion}%</span> completion rate</small><div className="progress stat-progress"><i style={{width:`${completion}%`}}/></div></div>
+              <div className="stat-card"><div className="stat-head"><span>Team members</span><span className="stat-icon orange"><Users size={17}/></span></div><strong>{workspace?.members?.length ?? 0}</strong><small><span className="positive">All active</span> this week</small><div className="avatar-stack stat-avatars"><b>AM</b><b>JK</b><b>SL</b><b>RT</b></div></div>
+            </div>
+            <section className="board-section">
+              <div className="section-heading"><div><h2>Project board</h2><p className="muted">{project?.name ?? "Select a project"} <span className="bullet">·</span> Sprint 08 <span className="live-pill"><i/> Live</span></p></div><div className="board-actions"><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">All priorities</option><option value="URGENT">Urgent</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option></select><button className="secondary" onClick={()=>setNotice("Showing tasks matching your current filters.")}><Filter size={15}/> Filter</button><button className="primary small-primary" onClick={()=>setModal(true)}><Plus size={16}/> Add task</button></div></div>
+              <div className="kanban">
+                {columns.map(col=>{const items=visible.filter(t=>t.status===col.id);return <div className="kanban-column" key={col.id}><div className="column-head"><span className={`column-dot ${col.tone}`}/><b>{col.title}</b><span className="column-count">{items.length}</span><button className="icon-btn"><MoreHorizontal size={16}/></button></div><div className="task-list">{items.map(task=><article className="task-card" key={task.id}><div className="task-card-top"><span className="task-key">{project?.key ?? "TASK"}-{task.id.slice(-3).toUpperCase()}</span><button className="icon-btn"><MoreHorizontal size={15}/></button></div><h3>{task.title}</h3>{task.description && <p>{task.description}</p>}<div className="task-tags"><span className={`priority ${task.priority.toLowerCase()}`}><i/>{task.priority.toLowerCase()}</span>{task.labels?.slice(0,2).map(label=><span className="label-tag" key={label}>{label}</span>)}</div><div className="task-footer"><div className="assignee">{task.assignee ? task.assignee.name.split(" ").map(x=>x[0]).join("").slice(0,2) : "—"}</div><span className="task-meta"><MessageSquare size={13}/> {task._count?.comments ?? 0}</span><select aria-label={`Move ${task.title}`} value={task.status} onChange={e=>moveTask(task,e.target.value)}><option value="BACKLOG">Backlog</option><option value="TODO">To do</option><option value="IN_PROGRESS">In progress</option><option value="IN_REVIEW">In review</option><option value="DONE">Done</option></select></div></article>)}
+                <button className="add-card" onClick={()=>setModal(true)}><Plus size={15}/> Add task</button></div></div>})}
+              </div>
+            </section>
+          </>
+        )}
+        {view === "tasks" && (
+          <div className="tasks-view">
+            <div className="view-header">
+              <h2 className="text-xl font-semibold">My tasks</h2>
+              <p className="text-sm text-slate-500">All tasks assigned to you across projects</p>
+            </div>
+            <div className="kanban">
+              {columns.map(col=>{const items=visible.filter(t=>t.status===col.id);return <div className="kanban-column" key={col.id}><div className="column-head"><span className={`column-dot ${col.tone}`}/><b>{col.title}</b><span className="column-count">{items.length}</span></div><div className="task-list">{items.map(task=><article className="task-card" key={task.id}><div className="task-card-top"><span className="task-key">{project?.key ?? "TASK"}-{task.id.slice(-3).toUpperCase()}</span></div><h3>{task.title}</h3>{task.description && <p>{task.description}</p>}<div className="task-tags"><span className={`priority ${task.priority.toLowerCase()}`}><i/>{task.priority.toLowerCase()}</span>{task.labels?.slice(0,2).map(label=><span className="label-tag" key={label}>{label}</span>)}</div><div className="task-footer"><div className="assignee">{task.assignee ? task.assignee.name.split(" ").map(x=>x[0]).join("").slice(0,2) : "—"}</div><span className="task-meta"><MessageSquare size={13}/> {task._count?.comments ?? 0}</span><select aria-label={`Move ${task.title}`} value={task.status} onChange={e=>moveTask(task,e.target.value)}><option value="BACKLOG">Backlog</option><option value="TODO">To do</option><option value="IN_PROGRESS">In progress</option><option value="IN_REVIEW">In review</option><option value="DONE">Done</option></select></div></article>)}</div></div>})}
+            </div>
           </div>
-        </section>
+        )}
+        {view === "roadmap" && (
+          <div className="roadmap-view">
+            <div className="view-header">
+              <h2 className="text-xl font-semibold">Roadmap</h2>
+              <p className="text-sm text-slate-500">Project timeline and upcoming milestones</p>
+            </div>
+            <div className="card">
+              <p className="text-slate-500 text-center py-12">Roadmap view coming soon — showing project milestones, due dates, and timeline.</p>
+            </div>
+          </div>
+        )}
+        {view === "team" && workspace && (
+          <TeamView workspaceId={workspace.id} token={token} onNotice={setNotice} />
+        )}
         <footer className="page-footer"><span>© 2025 TeamFlow Inc.</span><span><i className="green-dot dot"/> All systems operational <span className="footer-sep">·</span> <button onClick={()=>setNotice("API documentation is available in docs/openapi.yaml.")}>API docs</button></span></footer>
       </div>
     </section>

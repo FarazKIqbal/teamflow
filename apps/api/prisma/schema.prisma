@@ -52,6 +52,7 @@ model Workspace {
   activities Activity[]
   auditLogs AuditLog[]
   notifications Notification[]
+  invites   Invite[]
 }
 
 model Membership {
@@ -152,4 +153,17 @@ model AuditLog {
   createdAt   DateTime @default(now())
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   @@index([workspaceId, createdAt])
+}
+
+model Invite {
+  id           String @id @default(cuid())
+  tokenHash    String @unique
+  workspaceId  String
+  email        String
+  role         WorkspaceRole @default(MEMBER)
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  createdAt    DateTime @default(now())
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, email])
 }

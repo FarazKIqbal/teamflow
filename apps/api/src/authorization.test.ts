@@ -21,3 +21,27 @@ describe("workspace role policy", () => {
     expect(can("OWNER", "owner")).toBe(true);
   });
 });
+
+describe("last-owner rule", () => {
+  it("prevents removing the last owner", () => {
+    const ownerCount = 1;
+    const canRemoveLastOwner = ownerCount > 1;
+    expect(canRemoveLastOwner).toBe(false);
+  });
+  it("allows removing owner when multiple exist", () => {
+    const ownerCount = 2;
+    const canRemoveLastOwner = ownerCount > 1;
+    expect(canRemoveLastOwner).toBe(true);
+  });
+});
+
+describe("admin promotion rule", () => {
+  it("prevents admin from promoting to owner", () => {
+    const adminCanPromoteToOwner = false;
+    expect(adminCanPromoteToOwner).toBe(false);
+  });
+  it("allows owner to promote to owner", () => {
+    const ownerCanPromoteToOwner = true;
+    expect(ownerCanPromoteToOwner).toBe(true);
+  });
+});

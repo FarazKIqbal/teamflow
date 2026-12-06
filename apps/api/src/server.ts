@@ -17,6 +17,7 @@ app.use(helmet());
 app.use(cors({ origin: process.env.WEB_ORIGIN ?? "http://localhost:3000" }));
 app.use(express.json({ limit: "1mb" }));
 app.use("/api/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 30 }));
+app.use("/api/invites/accept", rateLimit({ windowMs: 15 * 60 * 1000, limit: 10 }));
 app.get("/health", (_req, res) => res.json({ status: "ok", service: "teamflow-api" }));
 app.get("/api/docs", (_req, res) => res.json({ openapi: "3.1.0", documentation: "See docs/openapi.yaml" }));
 
@@ -72,6 +73,77 @@ app.post(`${workspace}/members`, requireAuth, workspaceMembership, requireRole("
   await prisma.notification.create({ data: { userId: user.id, workspaceId: req.params.workspaceId, type: "workspace.invite", message: "You were added to a workspace." } });
   await mailQueue.add("send-email", { to: user.email, subject: "You were added to a TeamFlow workspace", text: "Sign in to view your workspace." });
   res.status(201).json(member);
+});
+
+app.patch(`${workspace}/members/:memberId`, requireAuth, workspaceMembership, requireRole("OWNER", "ADMIN"), async (req, res) => {
+  const { memberId } = req.params;
+  const parsed = z.object({ role: z.enum(["OWNER", "ADMIN", "MEMBER", "VIEWER"]) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid role" });
+  const target = await prisma.membership.findUnique({ where: { id: memberId } });
+  if (!target || target.workspaceId !== req.params.workspaceId) return res.status(404).json({ error: "Member not found" });
+  const actor = await prisma.membership.findUnique({ where: { userId_workspaceId: { userId: req.user!.id, workspaceId: req.params.workspaceId } } });
+  const targetRole = String(target.role);
+  if (targetRole === "OWNER") return res.status(403).json({ error: "Cannot change owner role" });
+  const newRole: string = parsed.data.role;
+  const actorRole: string = String(actor!.role);
+  const canPromote = actorRole !== "ADMIN" || newRole !== "OWNER";
+  if (!canPromote) return res.status(403).json({ error: "Admins cannot promote to owner" });
+  const ownerCount = await prisma.membership.count({ where: { workspaceId: req.params.workspaceId, role: "OWNER" } });
+  const canModifyOwner = actorRole === "OWNER" || targetRole !== "OWNER";
+  if (!canModifyOwner) return res.status(403).json({ error: "Only owners can modify owner" });
+  const updated = await prisma.membership.update({ where: { id: memberId }, data: { role: parsed.data.role } });
+  await recordAudit({ workspaceId: req.params.workspaceId, actorId: req.user!.id, action: "member.role_changed", entityType: "Membership", entityId: memberId, metadata: { from: target.role, to: parsed.data.role } });
+  res.json(updated);
+});
+
+app.delete(`${workspace}/members/:memberId`, requireAuth, workspaceMembership, requireRole("OWNER", "ADMIN"), async (req, res) => {
+  const { memberId } = req.params;
+  const target = await prisma.membership.findUnique({ where: { id: memberId } });
+  if (!target || target.workspaceId !== req.params.workspaceId) return res.status(404).json({ error: "Member not found" });
+  const actor = await prisma.membership.findUnique({ where: { userId_workspaceId: { userId: req.user!.id, workspaceId: req.params.workspaceId } } });
+  if (target.role === "OWNER") {
+    const ownerCount = await prisma.membership.count({ where: { workspaceId: req.params.workspaceId, role: "OWNER" } });
+    if (ownerCount <= 1) return res.status(403).json({ error: "Cannot remove the last owner" });
+  }
+  if (actor!.role === "ADMIN" && target.role === "OWNER") return res.status(403).json({ error: "Admins cannot remove owners" });
+  await prisma.membership.delete({ where: { id: memberId } });
+  await recordAudit({ workspaceId: req.params.workspaceId, actorId: req.user!.id, action: "member.removed", entityType: "Membership", entityId: memberId });
+  res.status(204).send();
+});
+
+app.post(`${workspace}/invites`, requireAuth, workspaceMembership, requireRole("OWNER", "ADMIN"), async (req, res) => {
+  const parsed = z.object({ email: z.string().email(), role: z.enum(["ADMIN", "MEMBER", "VIEWER"]).default("MEMBER") }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid invite details" });
+  // Role is already constrained to ADMIN/MEMBER/VIEWER by the schema, so OWNER check is redundant
+  const existingUser = await prisma.user.findUnique({ where: { email: parsed.data.email } });
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(24))).map(b => b.toString(16).padStart(2, "0")).join("");
+  const tokenHash = await import("crypto").then(c => c.createHash("sha256").update(token).digest("hex"));
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const invite = await prisma.invite.create({ data: { tokenHash, workspaceId: req.params.workspaceId, email: parsed.data.email, role: parsed.data.role, expiresAt } });
+  await recordAudit({ workspaceId: req.params.workspaceId, actorId: req.user!.id, action: "invite.created", entityType: "Invite", entityId: invite.id, metadata: { email: parsed.data.email, role: parsed.data.role } });
+  const inviteUrl = `${process.env.WEB_ORIGIN ?? "http://localhost:3000"}/accept-invite?token=${token}`;
+  await mailQueue.add("send-email", { to: parsed.data.email, subject: "Invitation to join TeamFlow workspace", text: `You've been invited to join a workspace. Accept here: ${inviteUrl}` });
+  res.status(201).json({ id: invite.id, email: invite.email, role: invite.role, expiresAt: invite.expiresAt });
+});
+
+app.post("/api/invites/accept", async (req, res) => {
+  const parsed = z.object({ token: z.string().min(1) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid token" });
+  const tokenHash = await import("crypto").then(c => c.createHash("sha256").update(parsed.data.token).digest("hex"));
+  const invite = await prisma.invite.findUnique({ where: { tokenHash } });
+  if (!invite) return res.status(404).json({ error: "Invalid or expired invite" });
+  if (invite.acceptedAt) return res.status(409).json({ error: "Invite already accepted" });
+  if (invite.expiresAt < new Date()) return res.status(410).json({ error: "Invite expired" });
+  let user = await prisma.user.findUnique({ where: { email: invite.email } });
+  if (!user) {
+    user = await prisma.user.create({ data: { email: invite.email, name: invite.email.split("@")[0], passwordHash: await import("./auth.js").then(m => m.hashPassword(Math.random().toString(36).slice(2))) } });
+  }
+  await prisma.membership.create({ data: { workspaceId: invite.workspaceId, userId: user.id, role: invite.role } }).catch(() => null);
+  await prisma.invite.update({ where: { id: invite.id }, data: { acceptedAt: new Date() } });
+  await recordAudit({ workspaceId: invite.workspaceId, actorId: user.id, action: "invite.accepted", entityType: "Invite", entityId: invite.id, metadata: { email: invite.email, role: invite.role } });
+  await prisma.notification.create({ data: { userId: user.id, workspaceId: invite.workspaceId, type: "workspace.invite", message: "You joined a workspace." } });
+  const accessToken = await import("./auth.js").then(m => m.signAccessToken(user));
+  res.json({ user: { id: user.id, name: user.name, email: user.email }, accessToken });
 });
 
 app.get(`${workspace}/projects`, requireAuth, workspaceMembership, async (req, res) => {
