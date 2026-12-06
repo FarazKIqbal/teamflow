@@ -1,0 +1,131 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { io, Socket } from "socket.io-client";
+import { api, getToken, setToken, Task, Workspace, Project } from "../lib/api";
+import { Activity, Bell, Blocks, CalendarDays, Check, ChevronDown, CircleHelp, Command, Filter, LayoutDashboard, ListTodo, LogOut, Plus, Search, Settings, Users, Zap, MoreHorizontal, Clock3, MessageSquare, ArrowUpRight, Menu, X } from "lucide-react";
+
+const columns = [
+  { id: "BACKLOG", title: "Backlog", tone: "slate" },
+  { id: "TODO", title: "To do", tone: "blue" },
+  { id: "IN_PROGRESS", title: "In progress", tone: "violet" },
+  { id: "IN_REVIEW", title: "In review", tone: "amber" },
+  { id: "DONE", title: "Done", tone: "green" }
+] as const;
+
+export default function Home() {
+  const [token, setAuth] = useState("");
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [project, setProject] = useState<Project | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("ALL");
+  const [busy, setBusy] = useState(false);
+  const [modal, setModal] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState("MEDIUM");
+  const [notice, setNotice] = useState("");
+  const [menu, setMenu] = useState(false);
+  const [email, setEmail] = useState("demo@teamflow.local");
+  const [password, setPassword] = useState("DemoPass123!");
+  const [mobileNav, setMobileNav] = useState(false);
+
+  async function loadBoard(auth = token) {
+    if (!auth) return;
+    try {
+      const spaces = await api<Workspace[]>("/api/workspaces", auth);
+      const current = spaces[0];
+      if (!current) return;
+      setWorkspace(current);
+      const list = await api<Project[]>(`/api/workspaces/${current.id}/projects`, auth);
+      setProjects(list);
+      const selected = project && list.find(p => p.id === project.id) || list[0];
+      if (selected) {
+        setProject(selected);
+        const board = await api<Task[]>(`/api/projects/${selected.id}/tasks`, auth);
+        setTasks(board);
+      }
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not load workspace"); }
+  }
+
+  useEffect(() => {
+    const existing = getToken();
+    if (existing) { setAuth(existing); }
+  }, []);
+  useEffect(() => { if (token) loadBoard(token); }, [token]);
+  useEffect(() => {
+    if (!token || !workspace) return;
+    const socket: Socket = io(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000", { auth: { token } });
+    socket.on("connect", () => socket.emit("workspace:join", workspace.id));
+    const refresh = () => loadBoard(token);
+    socket.on("task:created", refresh); socket.on("task:updated", refresh); socket.on("task:deleted", refresh);
+    return () => { socket.disconnect(); };
+  }, [token, workspace?.id]);
+
+  const visible = useMemo(() => tasks.filter(t =>
+    (filter === "ALL" || t.priority === filter) &&
+    `${t.title} ${t.description ?? ""}`.toLowerCase().includes(query.toLowerCase())
+  ), [tasks, filter, query]);
+  const done = tasks.filter(t => t.status === "DONE").length;
+  const inProgress = tasks.filter(t => t.status === "IN_PROGRESS").length;
+  const completion = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+
+  async function login(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true);
+    try {
+      const result = await api<{accessToken:string}>("/api/auth/login", "", { method:"POST", body:JSON.stringify({email,password}) });
+      setToken(result.accessToken); setAuth(result.accessToken); setNotice("");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Login failed"); }
+    finally { setBusy(false); }
+  }
+  async function createTask(e: React.FormEvent) {
+    e.preventDefault(); if (!project || !title.trim()) return;
+    try {
+      await api(`/api/projects/${project.id}/tasks`, token, { method:"POST", body:JSON.stringify({ title, description, priority }) });
+      setTitle(""); setDescription(""); setPriority("MEDIUM"); setModal(false); await loadBoard();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not create task"); }
+  }
+  async function moveTask(task: Task, status: string) {
+    try { await api(`/api/tasks/${task.id}`, token, { method:"PATCH", body:JSON.stringify({status}) }); await loadBoard(); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Could not update task"); }
+  }
+  function logout() { setToken(""); setAuth(""); setWorkspace(null); setTasks([]); }
+
+  if (!token) return <main className="login-shell"><div className="login-card"><div className="brand-mark"><Blocks size={22}/></div><p className="eyebrow">TEAMFLOW WORKSPACE</p><h1>Make work<br/><span>flow forward.</span></h1><p className="muted">A calmer place to plan, build and ship great work together.</p><form onSubmit={login} className="login-form"><label>Email<input value={email} onChange={e=>setEmail(e.target.value)} type="email" required/></label><label>Password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" required/></label><button className="primary wide" disabled={busy}>{busy ? "Signing in…" : "Sign in to workspace"} <ArrowUpRight size={16}/></button></form><p className="login-hint">Demo: demo@teamflow.local · DemoPass123!</p>{notice && <p className="error">{notice}</p>}</div><div className="login-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="floating-card"><div className="float-top"><span className="dot green-dot"/> Sprint progress <span>↗</span></div><strong>82%</strong><div className="progress"><i style={{width:"82%"}}/></div><small>12 of 15 tasks completed</small></div><div className="floating-card second"><div className="avatar-stack"><b>AM</b><b>JK</b><b>SL</b><b>+2</b></div><strong>Good things happen</strong><small>when teams work in sync.</small></div><div className="art-caption">Plan with clarity. Deliver with confidence.</div></div></main>;
+
+  return <main className="app-shell">
+    <aside className={`sidebar ${mobileNav ? "mobile-open" : ""}`}>
+      <div className="side-brand"><div className="brand-mark"><Blocks size={19}/></div><b>teamflow</b><button className="icon-btn mobile-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
+      <button className="workspace-switch" onClick={()=>setMenu(!menu)}><span className="workspace-avatar">P</span><span><b>{workspace?.name ?? "Loading…"}</b><small>Free workspace</small></span><ChevronDown size={15}/></button>
+      {menu && <div className="switch-menu"><span>Current workspace</span><b>{workspace?.name}</b><small>Workspace settings coming soon</small></div>}
+      <div className="nav-label">WORKSPACE</div>
+      <nav><a className="nav-item active"><LayoutDashboard size={17}/> Overview <span className="nav-shortcut">⌘ 1</span></a><a className="nav-item"><ListTodo size={17}/> My tasks <span className="count-pill">{tasks.length}</span></a><a className="nav-item"><CalendarDays size={17}/> Roadmap</a><a className="nav-item"><Users size={17}/> Team</a></nav>
+      <div className="nav-label project-label">YOUR PROJECTS <button className="tiny-plus" onClick={()=>setNotice("Create projects through the workspace API.")}><Plus size={14}/></button></div>
+      <nav>{projects.map(p=><button key={p.id} onClick={()=>{setProject(p); api<Task[]>(`/api/projects/${p.id}/tasks`,token).then(setTasks); setMobileNav(false);}} className={`nav-item project-nav ${project?.id===p.id?"selected":""}`}><span className="project-glyph">{p.key.slice(0,1)}</span>{p.name}<MoreHorizontal size={15}/></button>)}</nav>
+      <div className="sidebar-bottom"><div className="upgrade-card"><div className="upgrade-icon"><Zap size={15}/></div><b>Keep momentum</b><p>Your team is making great progress. Keep it up!</p><button onClick={()=>setNotice("You're already on the TeamFlow demo workspace.")}>Explore workspace <ArrowUpRight size={13}/></button></div><button className="profile-row" onClick={logout}><div className="profile-avatar">AM</div><span><b>Alex Morgan</b><small>Workspace owner</small></span><LogOut size={16}/></button></div>
+    </aside>
+    <section className="main-area">
+      <header className="topbar"><div className="breadcrumbs"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><span>Workspace</span><b>/</b><strong>{project?.name ?? "Overview"}</strong></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search tasks…" value={query} onChange={e=>setQuery(e.target.value)}/><kbd>⌘ K</kbd></div><button className="icon-btn notification-btn" onClick={()=>setNotice("You're all caught up — no new notifications.")}><Bell size={18}/><i/></button><button className="help-btn" onClick={()=>setNotice("Tip: move a task using the status menu on each card.")}><CircleHelp size={17}/></button><div className="top-avatar">AM</div></div></header>
+      <div className="content">
+        <div className="welcome-row"><div><p className="eyebrow">MONDAY, PRODUCTIVITY MODE</p><h1>Good morning, Alex <span>✳</span></h1><p className="muted">Here's what's happening across your workspace today.</p></div><button className="primary" onClick={()=>setModal(true)}><Plus size={17}/> Create task</button></div>
+        {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
+        <div className="stats-grid">
+          <div className="stat-card"><div className="stat-head"><span>Total tasks</span><span className="stat-icon purple"><ListTodo size={17}/></span></div><strong>{tasks.length}</strong><small><span className="positive">↗ 12%</span> vs. last month</small><div className="sparkline purple-line"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div></div>
+          <div className="stat-card"><div className="stat-head"><span>In progress</span><span className="stat-icon blue"><Activity size={17}/></span></div><strong>{inProgress}</strong><small><span className="positive">On track</span> this sprint</small><div className="mini-bars"><i/><i/><i/><i/><i/><i/><i/></div></div>
+          <div className="stat-card"><div className="stat-head"><span>Completed</span><span className="stat-icon green"><Check size={17}/></span></div><strong>{done}</strong><small><span className="positive">{completion}%</span> completion rate</small><div className="progress stat-progress"><i style={{width:`${completion}%`}}/></div></div>
+          <div className="stat-card"><div className="stat-head"><span>Team members</span><span className="stat-icon orange"><Users size={17}/></span></div><strong>04</strong><small><span className="positive">All active</span> this week</small><div className="avatar-stack stat-avatars"><b>AM</b><b>JK</b><b>SL</b><b>RT</b></div></div>
+        </div>
+        <section className="board-section">
+          <div className="section-heading"><div><h2>Project board</h2><p className="muted">{project?.name ?? "Select a project"} <span className="bullet">·</span> Sprint 08 <span className="live-pill"><i/> Live</span></p></div><div className="board-actions"><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">All priorities</option><option value="URGENT">Urgent</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option></select><button className="secondary" onClick={()=>setNotice("Showing tasks matching your current filters.")}><Filter size={15}/> Filter</button><button className="primary small-primary" onClick={()=>setModal(true)}><Plus size={16}/> Add task</button></div></div>
+          <div className="kanban">
+            {columns.map(col=>{const items=visible.filter(t=>t.status===col.id);return <div className="kanban-column" key={col.id}><div className="column-head"><span className={`column-dot ${col.tone}`}/><b>{col.title}</b><span className="column-count">{items.length}</span><button className="icon-btn"><MoreHorizontal size={16}/></button></div><div className="task-list">{items.map(task=><article className="task-card" key={task.id}><div className="task-card-top"><span className="task-key">{project?.key ?? "TASK"}-{task.id.slice(-3).toUpperCase()}</span><button className="icon-btn"><MoreHorizontal size={15}/></button></div><h3>{task.title}</h3>{task.description && <p>{task.description}</p>}<div className="task-tags"><span className={`priority ${task.priority.toLowerCase()}`}><i/>{task.priority.toLowerCase()}</span>{task.labels?.slice(0,2).map(label=><span className="label-tag" key={label}>{label}</span>)}</div><div className="task-footer"><div className="assignee">{task.assignee ? task.assignee.name.split(" ").map(x=>x[0]).join("").slice(0,2) : "—"}</div><span className="task-meta"><MessageSquare size={13}/> {task._count?.comments ?? 0}</span><select aria-label={`Move ${task.title}`} value={task.status} onChange={e=>moveTask(task,e.target.value)}><option value="BACKLOG">Backlog</option><option value="TODO">To do</option><option value="IN_PROGRESS">In progress</option><option value="IN_REVIEW">In review</option><option value="DONE">Done</option></select></div></article>)}
+              <button className="add-card" onClick={()=>setModal(true)}><Plus size={15}/> Add task</button></div></div>})}
+          </div>
+        </section>
+        <footer className="page-footer"><span>© 2025 TeamFlow Inc.</span><span><i className="green-dot dot"/> All systems operational <span className="footer-sep">·</span> <button onClick={()=>setNotice("API documentation is available in docs/openapi.yaml.")}>API docs</button></span></footer>
+      </div>
+    </section>
+    {modal && <div className="modal-backdrop" onClick={()=>setModal(false)}><form className="task-modal" onSubmit={createTask} onClick={e=>e.stopPropagation()}><div className="modal-heading"><div><p className="eyebrow">NEW WORK ITEM</p><h2>Create a task</h2></div><button type="button" className="icon-btn" onClick={()=>setModal(false)}><X size={18}/></button></div><label>Task title<input autoFocus value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs to get done?" required minLength={2}/></label><label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)} placeholder="Add a little context…" rows={4}/></label><label>Priority<select value={priority} onChange={e=>setPriority(e.target.value)}><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="URGENT">Urgent</option></select></label><div className="modal-actions"><button type="button" className="secondary" onClick={()=>setModal(false)}>Cancel</button><button className="primary" type="submit"><Plus size={16}/> Create task</button></div></form></div>}
+  </main>;
+}

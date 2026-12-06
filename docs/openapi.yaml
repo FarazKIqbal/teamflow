@@ -1,0 +1,146 @@
+openapi: 3.1.0
+info:
+  title: TeamFlow API
+  version: 1.0.0
+  description: REST API for workspaces, projects, tasks and team collaboration.
+servers:
+  - url: http://localhost:4000
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Task:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: [string, "null"] }
+        status: { type: string, enum: [BACKLOG, TODO, IN_PROGRESS, IN_REVIEW, DONE] }
+        priority: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] }
+        labels: { type: array, items: { type: string } }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+paths:
+  /health:
+    get:
+      security: []
+      summary: Health check
+      responses:
+        "200": { description: API is healthy }
+  /api/auth/register:
+    post:
+      security: []
+      summary: Register account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10 }
+      responses:
+        "201": { description: Account created }
+        "400": { description: Validation error }
+  /api/auth/login:
+    post:
+      security: []
+      summary: Login
+      responses:
+        "200": { description: JWT access token }
+        "401": { description: Invalid credentials }
+  /api/workspaces:
+    get:
+      summary: List workspaces for current user
+      responses:
+        "200": { description: Workspace memberships }
+    post:
+      summary: Create workspace
+      responses:
+        "201": { description: Workspace created }
+  /api/workspaces/{workspaceId}/projects:
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema: { type: string }
+    get:
+      summary: List workspace projects
+      responses:
+        "200": { description: Projects }
+    post:
+      summary: Create project
+      responses:
+        "201": { description: Project created }
+  /api/projects/{projectId}/tasks:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema: { type: string }
+    get:
+      summary: Search and filter project tasks
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: priority
+          schema: { type: string }
+      responses:
+        "200": { description: Task list }
+    post:
+      summary: Create task
+      responses:
+        "201": { description: Task created }
+  /api/tasks/{taskId}:
+    patch:
+      summary: Update task
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Updated task }
+    delete:
+      summary: Delete task (workspace admin)
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted }
+  /api/tasks/{taskId}/comments:
+    get:
+      summary: List task comments
+      responses:
+        "200": { description: Comments }
+    post:
+      summary: Add task comment
+      responses:
+        "201": { description: Comment created }
+  /api/workspaces/{workspaceId}/analytics:
+    get:
+      summary: Workspace analytics
+      responses:
+        "200": { description: Task counts and breakdowns }
+  /api/workspaces/{workspaceId}/audit-logs:
+    get:
+      summary: Read audit events (owner/admin)
+      responses:
+        "200": { description: Audit events }
