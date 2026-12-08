@@ -5,7 +5,9 @@ import { redis } from "./redis.js";
 const worker = new Worker("teamflow-mail", async job => {
   const { to, subject, text } = job.data as { to: string; subject: string; text: string };
   if (!process.env.SMTP_HOST) {
-    console.info(`[email disabled] to=${to} subject=${subject}`);
+    // Bodies carry invite and reset links, so they are only logged outside production, where this is how you get the link without SMTP
+    const body = process.env.NODE_ENV === "production" ? "" : `\n${text}`;
+    console.info(`[email disabled] to=${to} subject=${subject}${body}`);
     return;
   }
   const nodemailer = await import("nodemailer");

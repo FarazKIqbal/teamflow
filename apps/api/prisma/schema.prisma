@@ -40,6 +40,8 @@ model User {
   comments     Comment[]
   notifications Notification[]
   activities  Activity[]
+  refreshTokens RefreshToken[]
+  passwordResets PasswordResetToken[]
 }
 
 model Workspace {
@@ -166,4 +168,28 @@ model Invite {
   createdAt    DateTime @default(now())
   workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   @@index([workspaceId, email])
+}
+
+// Opaque refresh tokens, stored hashed. A rotated token keeps its row so that replaying it can be detected.
+model RefreshToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+// Single-use, hashed, short-lived tokens for the password reset flow.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
 }

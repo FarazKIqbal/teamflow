@@ -5,3 +5,9 @@ dist
 *.log
 .DS_Store
 coverage
+*.stackdump
+*.tsbuildinfo
+.claude/
+.claude/scheduled_tasks.lock
+docs/superpowers/
+memory/

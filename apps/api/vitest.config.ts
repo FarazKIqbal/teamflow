@@ -1,1 +1,3 @@
-import { defineConfig } from "vitest/config"; export default defineConfig({ test: { environment: "node" } });
+import { defineConfig } from "vitest/config";
+// The database suite migrates a real PostgreSQL before it runs, so hooks get more than the default 10s
+export default defineConfig({ test: { environment: "node", hookTimeout: 60_000, testTimeout: 30_000 } });

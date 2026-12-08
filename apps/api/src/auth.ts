@@ -1,37 +1,58 @@
-import type { Request, Response, NextFunction } from "express";
-import jwt, { type SignOptions } from "jsonwebtoken";
+import type { NextFunction, Request, Response } from "express";
+import crypto from "crypto";
+import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { prisma } from "./db.js";
 
 if (!process.env.JWT_ACCESS_SECRET) {
   throw new Error("JWT_ACCESS_SECRET is not set");
 }
-export const accessSecret = process.env.JWT_ACCESS_SECRET;
-const accessTtl = (process.env.ACCESS_TOKEN_TTL ?? "15m") as SignOptions["expiresIn"];
+const accessSecret = process.env.JWT_ACCESS_SECRET;
+const accessTtl = process.env.ACCESS_TOKEN_TTL ?? "15m";
+// REFRESH_TOKEN_TTL is written like "7d"
+export const REFRESH_TOKEN_DAYS = Number.parseInt(process.env.REFRESH_TOKEN_TTL ?? "7", 10) || 7;
+// Tests hash a real password on every sign-up; production keeps bcrypt's default cost of 12
+const hashCost = process.env.NODE_ENV === "test" ? 4 : 12;
 
-export async function hashPassword(password: string) {
-  return bcrypt.hash(password, 12);
-}
-export async function verifyPassword(password: string, hash: string) {
-  return bcrypt.compare(password, hash);
-}
+export type AuthUser = { id: string; name: string; email: string };
+export const publicUser = { id: true, name: true, email: true } as const;
+
+export const hashPassword = (password: string) => bcrypt.hash(password, hashCost);
+export const verifyPassword = (password: string, hash: string) => bcrypt.compare(password, hash);
 export function signAccessToken(user: { id: string; email: string }) {
-  return jwt.sign({ sub: user.id, email: user.email }, accessSecret, { expiresIn: accessTtl });
+  return jwt.sign({ sub: user.id, email: user.email }, accessSecret, { expiresIn: accessTtl as jwt.SignOptions["expiresIn"] });
 }
-declare global {
-  namespace Express { interface Request { user?: { id: string; email: string } } }
-}
-export async function requireAuth(req: Request, res: Response, next: NextFunction) {
-  const token = req.headers.authorization?.replace(/^Bearer\s+/i, "");
-  if (!token) return res.status(401).json({ error: "Authentication required" });
+export function verifyAccessToken(token: string) {
   try {
     const payload = jwt.verify(token, accessSecret) as jwt.JwtPayload;
-    if (!payload.sub) return res.status(401).json({ error: "Invalid token" });
-    const user = await prisma.user.findUnique({ where: { id: String(payload.sub) }, select: { id: true, email: true } });
-    if (!user) return res.status(401).json({ error: "Account not found" });
-    req.user = user;
-    next();
+    return typeof payload.sub === "string" ? payload.sub : null;
   } catch {
-    return res.status(401).json({ error: "Invalid or expired token" });
+    return null;
   }
+}
+// Refresh and reset tokens are opaque: only their hash is stored, so a database leak cannot be replayed
+export const newToken = () => crypto.randomBytes(32).toString("hex");
+export const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
+export const refreshExpiry = () => new Date(Date.now() + REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000);
+
+async function bearerUser(req: Request) {
+  const token = req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
+  const userId = token ? verifyAccessToken(token) : null;
+  if (!userId) return { token, user: null };
+  return { token, user: await prisma.user.findUnique({ where: { id: userId }, select: publicUser }) };
+}
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+  const { token, user } = await bearerUser(req);
+  if (!user) return res.status(401).json({ error: token ? "Invalid or expired token" : "Authentication required" });
+  req.user = user;
+  next();
+}
+// For the one route that works signed out (accepting an invite as a new user) but must know who is signed in
+export async function optionalAuth(req: Request, _res: Response, next: NextFunction) {
+  req.user = (await bearerUser(req)).user ?? undefined;
+  next();
+}
+
+declare global {
+  namespace Express { interface Request { user?: AuthUser } }
 }
