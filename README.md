@@ -4,15 +4,15 @@
 
 [![License](https://img.shields.io/badge/License-MIT-06995F?style=for-the-badge)](LICENSE)
 
-[![Node.js](https://img.shields.io/badge/-Node.js ≥18-339933?style=for-the-badge&logoColor=white)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/-TypeScript ≥5.7-3178C6?style=for-the-badge&logoColor=white)](https://www.typescriptlang.org/)
-[![Next.js](https://img.shields.io/badge/-Next.js ≥15-000000?style=for-the-badge&logoColor=white)](https://nextjs.org/)
-[![Express](https://img.shields.io/badge/-Express ≥5-404D12?style=for-the-badge&logoColor=white)](https://expressjs.com/)
-[![Prisma](https://img.shields.io/badge/-Prisma ≥6-3D6A9C?style=for-the-badge&logoColor=white)](https://prisma.io/)
-[![PostgreSQL](https://img.shields.io/badge/-PostgreSQL-4169E1?style=for-the-badge&logoColor=white)](https://www.postgresql.org/)
-[![Socket.IO](https://img.shields.io/badge/-Socket.IO ≥4-010101?style=for-the-badge&logoColor=white)](https://socket.io/)
-[![vitest](https://img.shields.io/badge/-vitest ≥3-6E9F31?style=for-the-badge&logoColor=white)](https://vitest.dev/)
-[![Docker](https://img.shields.io/badge/-Docker-2496ED?style=for-the-badge&logoColor=white)](https://www.docker.com/)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A518-339933?style=for-the-badge&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-%E2%89%A55.7-3178C6?style=for-the-badge&logoColor=white)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-%E2%89%A515-000000?style=for-the-badge&logoColor=white)](https://nextjs.org/)
+[![Express](https://img.shields.io/badge/Express-%E2%89%A55-404D12?style=for-the-badge&logoColor=white)](https://expressjs.com/)
+[![Prisma](https://img.shields.io/badge/Prisma-%E2%89%A56-3D6A9C?style=for-the-badge&logoColor=white)](https://prisma.io/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logoColor=white)](https://www.postgresql.org/)
+[![Socket.IO](https://img.shields.io/badge/Socket.IO-%E2%89%A54-010101?style=for-the-badge&logoColor=white)](https://socket.io/)
+[![vitest](https://img.shields.io/badge/vitest-%E2%89%A53-6E9F31?style=for-the-badge&logoColor=white)](https://vitest.dev/)
+[![Docker](https://img.shields.io/badge/Docker-24-2496ED?style=for-the-badge&logoColor=white)](https://www.docker.com/)
 
 ---
 
