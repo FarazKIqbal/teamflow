@@ -222,7 +222,10 @@ export default function Home() {
   openId.current = selectedTask?.id;
   useEffect(() => {
     if (!token || !workspace) return;
-    const socket: Socket = io(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000", { auth: { token } });
+    const socket: Socket = io(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000", {
+      auth: { token },
+      ...(demoMode ? { transports: ["websocket"] } : {})
+    });
     let joined = false;
     for(const event of ["task:created","task:updated","task:deleted"]) socket.on(event,()=>{if(daily)resync();});
     socket.on("connect", () => {

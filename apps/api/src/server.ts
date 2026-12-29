@@ -736,8 +736,9 @@ io.on("connection", socket => {
 });
 
 export { app, httpServer, io };
+export default httpServer;
 
-if (env.NODE_ENV !== "test") {
+if (env.NODE_ENV !== "test" && !process.env.VERCEL) {
   if (isDemo) {
     const cleanup = () => purgeGuests().catch(() => console.error("Failed to clean expired demos"));
     await cleanup();
