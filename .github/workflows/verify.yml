@@ -1,0 +1,55 @@
+name: Verify TeamFlow
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TEST_DATABASE_URL: postgresql://teamflow:teamflow_dev@127.0.0.1:55432/teamflow_test
+      JWT_ACCESS_SECRET: local-integration-test-secret
+      DEMO_URL: http://localhost:53001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check first-run settings are stable
+        run: |
+          sh scripts/setup.sh
+          first=$(sha256sum .env)
+          sh scripts/setup.sh
+          test "$first" = "$(sha256sum .env)"
+      - name: Start isolated services
+        run: |
+          docker compose --env-file .env.example -p teamflowverify -f docker-compose.yml -f compose.verify.yaml up --build -d --wait
+          docker compose --env-file .env.example -p teamflowverify -f docker-compose.yml -f compose.verify.yaml exec -T postgres createdb -U teamflow teamflow_test
+          docker compose -f compose.demo.yaml up --build -d --wait
+      - name: Check API
+        working-directory: apps/api
+        run: |
+          npm ci
+          npm run build
+          npm run typecheck
+          test -n "$TEST_DATABASE_URL"
+          npm test
+      - name: Check web and both Chrome workflows
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+          curl --retry 10 --retry-connrefused --fail --silent localhost:53000 >/dev/null
+          curl --retry 10 --retry-connrefused --fail --silent localhost:53001 >/dev/null
+          npm run test:e2e
+  windows-setup:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify setup syntax
+        shell: pwsh
+        run: |
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/scripts/setup.ps1", [ref]$null, [ref]$errors)
+          if ($errors) { throw $errors }

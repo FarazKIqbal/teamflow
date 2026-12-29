@@ -1,24 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
-import { io, Socket } from "socket.io-client";
-import { api, Member } from "../../lib/api";
-import { X, User, Calendar, Tag, MessageSquare, ArrowUpRight, Send, Loader2, MoreHorizontal } from "lucide-react";
-
-type Task = {
-  id: string;
-  title: string;
-  description?: string | null;
-  status: "BACKLOG" | "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
-  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
-  labels: string[];
-  assignee?: { id: string; name: string; email?: string } | null;
-  dueDate?: string | null;
-  project?: { id: string; key: string; workspaceId: string };
-  creator?: { id: string; name: string };
-  comments: { id: string; body: string; createdAt: string; author: { id: string; name: string } }[];
-  activity: { id: string; action: string; summary: string; createdAt: string; actor: { name: string } }[];
-  workspaceMembers: Member[];
-};
+import { useState } from "react";
+import { api, Member, Task } from "../../lib/api";
+import { X, MessageSquare, Send, Loader2 } from "lucide-react";
 
 interface TaskDrawerProps {
   task: Task;
@@ -28,41 +11,19 @@ interface TaskDrawerProps {
   workspaceMembers?: Member[];
 }
 
-export function TaskDrawer({ task: initialTask, token, onClose, onUpdate, workspaceMembers = [] }: TaskDrawerProps) {
-  const [task, setTask] = useState<Task>(initialTask);
+export function TaskDrawer({ task, token, onClose, onUpdate, workspaceMembers = [] }: TaskDrawerProps) {
+
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [newLabel, setNewLabel] = useState("");
-  const [socket, setSocket] = useState<Socket | null>(null);
-
-  useEffect(() => {
-    setTask(initialTask);
-  }, [initialTask]);
-
-  useEffect(() => {
-    const ws = io(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000", { auth: { token } });
-    ws.on("connect", () => task.project && ws.emit("workspace:join", task.project.workspaceId));
-    ws.on("task:comment", (data: { taskId: string; comment: any }) => {
-      if (data.taskId === task.id) {
-        setTask(prev => ({ ...prev, comments: [...prev.comments, data.comment] }));
-      }
-    });
-    ws.on("task:updated", (data: { task: Task }) => {
-      if (data.task.id === task.id) {
-        setTask(data.task);
-      }
-    });
-    setSocket(ws);
-    return () => { ws.disconnect(); };
-  }, [token, task.id, task.project?.workspaceId]);
-
+  const [error,setError] = useState("");
   async function updateTask(field: string, value: any) {
     try {
-      setBusy(true);
-      const updated = await api(`/api/tasks/${task.id}`, token, { method: "PATCH", body: JSON.stringify({ [field]: value }) });
-      setTask(updated);
+      setBusy(true); setError("");
+      await api(`/api/tasks/${task.id}`, token, { method: "PATCH", body: JSON.stringify({ [field]: value }) });
+      onUpdate();
     } catch (e) {
-      console.error(e);
+      setError(e instanceof Error ? e.message : "Save failed");
     } finally {
       setBusy(false);
     }
@@ -71,11 +32,12 @@ export function TaskDrawer({ task: initialTask, token, onClose, onUpdate, worksp
   async function addComment() {
     if (!comment.trim()) return;
     try {
-      setBusy(true);
+      setBusy(true); setError("");
       await api(`/api/tasks/${task.id}/comments`, token, { method: "POST", body: JSON.stringify({ body: comment }) });
       setComment("");
+      onUpdate();
     } catch (e) {
-      console.error(e);
+      setError(e instanceof Error ? e.message : "Save failed");
     } finally {
       setBusy(false);
     }
@@ -103,23 +65,24 @@ export function TaskDrawer({ task: initialTask, token, onClose, onUpdate, worksp
             <span className="task-key">{task.project?.key ?? "TASK"}-{task.id.slice(-4).toUpperCase()}</span>
             <h2>{task.title}</h2>
           </div>
-          <button className="icon-btn" onClick={onClose}><X size={20} /></button>
+          <button className="icon-btn" aria-label="Close details" onClick={onClose}><X size={20} /></button>
         </div>
+        {error && <p role="alert">{error}</p>}
         <div className="drawer-content">
           <div className="drawer-main">
             <div className="field">
               <label>Title</label>
               <input
-                value={task.title}
-                onChange={e => updateTask("title", e.target.value)}
+                key={task.title} defaultValue={task.title}
+                onBlur={e => updateTask("title", e.target.value)}
                 placeholder="Task title"
               />
             </div>
             <div className="field">
               <label>Description</label>
               <textarea
-                value={task.description ?? ""}
-                onChange={e => updateTask("description", e.target.value)}
+                key={task.description} defaultValue={task.description ?? ""}
+                onBlur={e => updateTask("description", e.target.value)}
                 placeholder="Add a description…"
                 rows={4}
               />
@@ -151,7 +114,7 @@ export function TaskDrawer({ task: initialTask, token, onClose, onUpdate, worksp
                 <input
                   type="date"
                   value={task.dueDate ? task.dueDate.slice(0, 10) : ""}
-                  onChange={e => updateTask("dueDate", e.target.value || null)}
+                  onChange={e => updateTask("dueDate", e.target.value ? new Date(e.target.value).toISOString() : null)}
                 />
               </div>
             </div>

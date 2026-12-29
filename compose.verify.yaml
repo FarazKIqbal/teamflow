@@ -1,0 +1,19 @@
+# Run with -p teamflowverify -f docker-compose.yml -f compose.verify.yaml
+services:
+  postgres:
+    ports: ["127.0.0.1:55432:5432"]
+  api:
+    env_file: !override [.env.example]
+    ports: !override ["127.0.0.1:54000:4000"]
+    environment:
+      WEB_ORIGIN: http://localhost:53000
+      NODE_ENV: development
+  worker:
+    env_file: !override [.env.example]
+    environment:
+      NODE_ENV: development
+  web:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:54000
+    ports: !override ["127.0.0.1:53000:3000"]

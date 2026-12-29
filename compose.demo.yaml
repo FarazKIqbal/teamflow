@@ -1,0 +1,40 @@
+name: teamflowdemo
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run setup first}
+      POSTGRES_DB: demo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo"]
+      interval: 3s
+      retries: 20
+    volumes:
+      - guests:/var/lib/postgresql/data
+  api:
+    build: ./apps/api
+    environment:
+      TEAMFLOW_MODE: demo
+      NODE_ENV: production
+      WEB_ORIGIN: http://localhost:53001
+      DATABASE_URL: postgresql://demo:${POSTGRES_PASSWORD}@postgres:5432/demo
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Run setup first}-demo
+    ports: ["127.0.0.1:54001:4000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c "npm run db:migrate && npm run start"
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_TEAMFLOW_MODE: demo
+        NEXT_PUBLIC_API_URL: http://localhost:54001
+        TEAMFLOW_INTERNAL_API_URL: http://api:4000
+    ports: ["127.0.0.1:53001:3000"]
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  guests:

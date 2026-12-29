@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { api, Member, Invite } from "../../lib/api";
 import { Users, Mail, ChevronDown, Trash2, UserPlus, Loader2, X, AlertCircle, CheckCircle } from "lucide-react";
 
 interface TeamViewProps {
+  canManage: boolean;
   workspaceId: string;
   token: string;
   onNotice: (msg: string) => void;
@@ -12,7 +13,7 @@ interface TeamViewProps {
 const roleOptions = ["OWNER", "ADMIN", "MEMBER", "VIEWER"] as const;
 const inviteRoleOptions = ["ADMIN", "MEMBER", "VIEWER"] as const;
 
-export function TeamView({ workspaceId, token, onNotice }: TeamViewProps) {
+export function TeamView({ canManage, workspaceId, token, onNotice }: TeamViewProps) {
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [loading, setLoading] = useState(true);
@@ -20,6 +21,11 @@ export function TeamView({ workspaceId, token, onNotice }: TeamViewProps) {
   const [inviteRole, setInviteRole] = useState<typeof inviteRoleOptions[number]>("MEMBER");
   const [inviteBusy, setInviteBusy] = useState(false);
   const [roleUpdating, setRoleUpdating] = useState<string | null>(null);
+
+  useEffect(() => {
+    void loadMembers();
+    if (canManage) void loadInvites();
+  }, [workspaceId,token,canManage]);
 
   async function loadMembers() {
     try {
@@ -88,7 +94,7 @@ export function TeamView({ workspaceId, token, onNotice }: TeamViewProps) {
 
   async function resendInvite(inviteId: string) {
     try {
-      await api(`/api/workspaces/${workspaceId}/invites/${inviteId}/resend`, token);
+      await api(`/api/workspaces/${workspaceId}/invites/${inviteId}/resend`, token, { method: "POST" });
       onNotice("Invite resent!");
       loadInvites();
     } catch (e: any) {
@@ -146,7 +152,7 @@ export function TeamView({ workspaceId, token, onNotice }: TeamViewProps) {
                     <select
                       value={m.role}
                       onChange={e => changeRole(m.id, e.target.value)}
-                      disabled={roleUpdating === m.id}
+                      disabled={!canManage || roleUpdating === m.id}
                     >
                       {roleOptions.map(r => <option key={r} value={r}>{r}</option>)}
                     </select>
@@ -157,7 +163,7 @@ export function TeamView({ workspaceId, token, onNotice }: TeamViewProps) {
                     <button
                       className="icon-btn danger"
                       onClick={() => removeMember(m.id)}
-                      disabled={roleUpdating === m.id}
+                      disabled={!canManage || roleUpdating === m.id}
                       title="Remove member"
                     >
                       <Trash2 size={16} />
@@ -175,7 +181,7 @@ export function TeamView({ workspaceId, token, onNotice }: TeamViewProps) {
         </div>
       </div>
 
-      <div className="card">
+      {canManage && <div className="card">
         <div className="card-header">
           <h3><UserPlus size={18} /> Invite Members</h3>
         </div>
@@ -229,7 +235,7 @@ export function TeamView({ workspaceId, token, onNotice }: TeamViewProps) {
             </table>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

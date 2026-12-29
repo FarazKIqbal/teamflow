@@ -3,12 +3,20 @@ import type { AddressInfo } from "node:net";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Runs the real API against a real PostgreSQL. Without TEST_DATABASE_URL the suite is skipped:
-// `docker compose --profile test run --rm test` provides one, and so does CI.
-const databaseUrl = process.env.TEST_DATABASE_URL;
-vi.hoisted(() => {
-  if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
-  else console.warn("api.test.ts: TEST_DATABASE_URL is not set, skipping the database tests");
+// Only a dedicated test database may be migrated or truncated.
+const databaseUrl = vi.hoisted(() => {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) {
+    console.warn("TEST_DATABASE_URL is not set, skipping database tests");
+    return;
+  }
+  const target = new URL(url);
+  if (!/^postgres(ql)?:$/.test(target.protocol) || !/^\/[a-z0-9_]+_test$/.test(target.pathname)
+      || (process.env.DATABASE_URL && new URL(process.env.DATABASE_URL).pathname === target.pathname)) {
+    throw new Error("Use a separate PostgreSQL database ending in _test");
+  }
+  process.env.DATABASE_URL = url;
+  return url;
 });
 // Mail jobs are captured instead of queued, and Redis is replaced, so only PostgreSQL has to be running
 vi.mock("./queue.js", () => ({ mailQueue: { add: vi.fn(async () => undefined) } }));
@@ -57,9 +65,14 @@ async function membersOf(workspaceId: string, token: string) {
 beforeAll(async () => {
   if (!databaseUrl) return;
   // The suite owns a database of its own, so it never touches development data
+  const assertTarget = async () => {
+    const [row] = await prisma.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
+    if (row?.name !== new URL(databaseUrl).pathname.slice(1)) throw new Error("Unexpected database");
+  };
   const admin = new PrismaClient({ datasourceUrl: databaseUrl.replace(/\/[^/?]+(\?.*)?$/, "/postgres") });
   await admin.$executeRawUnsafe(`CREATE DATABASE "${new URL(databaseUrl).pathname.slice(1)}"`).catch(() => undefined);
   await admin.$disconnect();
+  await assertTarget();
   execSync("npx prisma migrate deploy", { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, DATABASE_URL: databaseUrl } });
   await new Promise<void>(resolve => httpServer.listen(0, "127.0.0.1", () => resolve()));
   base = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
@@ -77,6 +90,12 @@ afterAll(async () => {
 
 describe.skipIf(!databaseUrl)("API", () => {
   describe("accounts", () => {
+    it("normalizes registration and rejects a differently cased duplicate", async () => {
+      const account = await register("Alex","Alex@Example.COM");
+      expect(account.user.email).toBe("alex@example.com");
+      expect((await login("ALEx@example.com")).status).toBe(200);
+      expect((await call("POST","/api/auth/register",{name:"Alex",email:"alex@example.com",password:PASSWORD})).status).toBe(409);
+    });
     it("registers, signs in and rotates refresh tokens", async () => {
       const ada = await register("Ada Lovelace", "ada@example.com");
       expect(ada.user).toMatchObject({ name: "Ada Lovelace", email: "ada@example.com" });
@@ -122,12 +141,15 @@ describe.skipIf(!databaseUrl)("API", () => {
     it("resets a password with a single-use token and no account probing", async () => {
       await register("Ada Lovelace", "ada@example.com");
       const unknown = await call("POST", "/api/auth/reset-password", { email: "nobody@example.com" });
+      await call("POST", "/api/auth/reset-password", { email:"ada@example.com" });
+      const older = linkToken(lastMail().text);
       const known = await call("POST", "/api/auth/reset-password", { email: "ada@example.com" });
       expect(known.body.message).toBe(unknown.body.message);
       expect(lastMail().to).toBe("ada@example.com");
       const token = linkToken(lastMail().text);
       expect((await call("POST", "/api/auth/reset-password-confirm", { token: "00", password: "a brand new secret" })).status).toBe(400);
       expect((await call("POST", "/api/auth/reset-password-confirm", { token, password: "a brand new secret" })).status).toBe(200);
+      expect((await call("POST","/api/auth/reset-password-confirm",{token:older,password:PASSWORD})).status).toBe(400);
       expect((await login("ada@example.com")).status).toBe(401);
       expect((await login("ada@example.com", "a brand new secret")).status).toBe(200);
       expect((await call("POST", "/api/auth/reset-password-confirm", { token, password: "yet another secret" })).status).toBe(400);
@@ -214,6 +236,11 @@ describe.skipIf(!databaseUrl)("API", () => {
       expect((await call("POST", "/api/invites/accept", { token }, guest.body.accessToken)).status).toBe(200);
       expect((await login("guest@example.com")).status).toBe(200);
     });
+    it("creates just one invitation under concurrent sends", async () => {
+      const {workspaceId,owner} = await team();
+      const send = () => call("POST","/api/workspaces/"+workspaceId+"/invites",{email:"guest@example.com"},owner.accessToken);
+      expect((await Promise.all([send(),send()])).map(r=>r.status).sort()).toEqual([201,409]);
+    });
     it("invalidates the old link on resend and on revoke", async () => {
       const { workspaceId, owner } = await team();
       const invite = (await call("POST", `/api/workspaces/${workspaceId}/invites`, { email: "a@example.com" }, owner.accessToken)).body;
@@ -248,6 +275,46 @@ describe.skipIf(!databaseUrl)("API", () => {
     const titles = async (projectId: string, token: string, query = "") =>
       (await call("GET", `/api/projects/${projectId}/tasks?limit=10${query}`, undefined, token)).body.tasks.map((t: any) => t.title);
 
+    it("keeps positions contiguous under concurrent creates, moves and a delete", async () => {
+      const { create, owner, project } = await board();
+      const added = await Promise.all(["Four","Five","Six"].map(title => create(title)));
+      expect(added.map(r => r.body.order).sort()).toEqual([3,4,5]);
+      const changes = await Promise.all(added.map(({body},i) => call(
+        "PATCH", "/api/tasks/" + body.id, { status: i === 0 ? "DONE" : "TODO", order: 0 }, owner.accessToken
+      )));
+      expect(changes.map(r => r.status)).toEqual([200,200,200]);
+      expect((await call("DELETE","/api/tasks/" + added[1].body.id,undefined,owner.accessToken)).status).toBe(204);
+      const tasks = await prisma.task.findMany({where:{projectId:project.id,status:"TODO"},orderBy:{order:"asc"}});
+      expect(tasks.map(t=>t.order)).toEqual([0,1,2,3]);
+    });
+
+    it("rolls back task and activity writes if the audit insert fails", async () => {
+      const { create, project } = await board();
+      const before = await prisma.activity.count();
+      // The constraint exists only in the isolated test database during this test.
+      await prisma.$executeRaw`ALTER TABLE "AuditLog" ADD CONSTRAINT reject_new CHECK (false) NOT VALID`;
+      const log = vi.spyOn(console,"error").mockImplementation(() => {});
+      try {
+        expect((await create("Must roll back")).status).toBe(500);
+        expect(await prisma.task.count({where:{projectId:project.id}})).toBe(3);
+        expect(await prisma.activity.count()).toBe(before);
+      } finally {
+        log.mockRestore();
+        await prisma.$executeRaw`ALTER TABLE "AuditLog" DROP CONSTRAINT reject_new`;
+      }
+    });
+
+    it("returns only my assignments across projects and keeps today on time", async () => {
+      const {owner,workspaceId,member,project} = await board();
+      const base = "/api/workspaces/"+workspaceId;
+      const other = (await call("POST",base+"/projects",{name:"Other",key:"OT"},owner.accessToken)).body;
+      for (const id of [project.id,other.id]) {
+        await call("POST","/api/projects/"+id+"/tasks",{title:"Assigned",assigneeId:member.user.id,dueDate:new Date().toISOString().slice(0,10)+"T00:00:00.000Z"},owner.accessToken);
+      }
+      expect((await call("GET",base+"/my-tasks",undefined,member.accessToken)).body.total).toBe(2);
+      expect((await call("GET",base+"/my-tasks",undefined,owner.accessToken)).body.total).toBe(0);
+      expect((await call("GET",base+"/analytics",undefined,owner.accessToken)).body.overdueTasks).toBe(0);
+    });
     it("lists with pagination and rejects bad parameters", async () => {
       const { project, owner } = await board();
       const tasks = `/api/projects/${project.id}/tasks`;

@@ -2,6 +2,8 @@ node_modules
 .next
 dist
 .env
+.env.*.local
+*.dump
 *.log
 .DS_Store
 coverage
@@ -11,3 +13,6 @@ coverage
 .claude/scheduled_tasks.lock
 docs/superpowers/
 memory/
+
+test-results/
+playwright-report/

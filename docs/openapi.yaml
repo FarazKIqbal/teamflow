@@ -28,6 +28,83 @@ components:
       properties:
         error: { type: string }
 paths:
+  /api/config:
+    get:
+      security: []
+      responses:
+        '200': {description: Server mode (demo or selfhost) and mailEnabled}
+  /api/auth/demo:
+    post:
+      security: []
+      summary: Start or retry a temporary 24-hour guest session
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [timeZone]
+              properties:
+                timeZone: {type: string, example: Europe/London}
+      responses:
+        '200': {description: User and access token with expiresAt}
+        '403': {description: Demo disabled}
+        '429': {description: Guest capacity or rate limit reached}
+  /api/today:
+    get:
+      parameters:
+        - {name: timeZone, in: query, required: true, schema: {type: string}, example: Asia/Kolkata}
+      responses:
+        '200': {description: Local date and grouped personal tasks and assignments with review and private plan dates}
+  /api/inbox:
+    get:
+      responses:
+        '200': {description: Own private tasks}
+    post:
+      summary: Capture a title with optional description, priority, dueDate and plannedFor calendar dates
+      responses:
+        '201': {description: Private task}
+  /api/inbox/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    patch:
+      summary: Update task fields or completed status
+      responses:
+        '200': {description: Updated private task}
+    delete:
+      responses:
+        '200': {description: Private task and its plan removed}
+  /api/inbox/{id}/move:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Share one task with the destination workspace after confirmation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [projectId, version]
+              properties:
+                projectId: {type: string}
+                version: {type: string, format: date-time, description: Version from the Today preview}
+      responses:
+        '201': {description: Assigned project task}
+        '409': {description: Preview out of date}
+  /api/me/plans/{source}/{id}:
+    parameters:
+      - {name: source, in: path, required: true, schema: {type: string, enum: [personal, task]}}
+      - {name: id, in: path, required: true, schema: {type: string}}
+    put:
+      summary: Set a private plannedFor date without changing the deadline
+      responses:
+        '200': {description: Saved plan}
+    delete:
+      responses:
+        '200': {description: Removed plan}
   /health:
     get:
       security: []
@@ -68,6 +145,16 @@ paths:
       summary: Create workspace
       responses:
         "201": { description: Workspace created }
+  /api/workspaces/{workspaceId}/my-tasks:
+    get:
+      summary: List my assignments across this workspace
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        "200": { description: Tasks with project keys and pagination totals }
+        "403": { description: Workspace access denied }
   /api/workspaces/{workspaceId}/projects:
     parameters:
       - in: path

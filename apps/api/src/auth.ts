@@ -16,6 +16,23 @@ const hashCost = process.env.NODE_ENV === "test" ? 4 : 12;
 
 export type AuthUser = { id: string; name: string; email: string };
 export const publicUser = { id: true, name: true, email: true } as const;
+export const isDemo = process.env.TEAMFLOW_MODE === "demo";
+
+// Fail closed if a guest has lost their membership or gained access to any other workspace.
+export async function sessionUser(id: string) {
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { ...publicUser, guestExpiresAt: true, guestWorkspaceId: true, guestKey: true,
+      memberships: isDemo && { select: { workspaceId: true }, take: 2 } }
+  });
+  if (!user) return null;
+  const { guestExpiresAt, guestKey, guestWorkspaceId, memberships, ...profile } = user;
+  if (isDemo) {
+    if (!guestKey || !guestWorkspaceId || !guestExpiresAt || guestExpiresAt.getTime() <= Date.now()
+      || memberships.length !== 1 || memberships[0].workspaceId !== guestWorkspaceId) return null;
+  } else if (guestExpiresAt || guestKey || guestWorkspaceId) return null;
+  return { ...profile, guestExpiresAt, guestWorkspaceId };
+}
 
 export const hashPassword = (password: string) => bcrypt.hash(password, hashCost);
 export const verifyPassword = (password: string, hash: string) => bcrypt.compare(password, hash);
@@ -39,7 +56,7 @@ async function bearerUser(req: Request) {
   const token = req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
   const userId = token ? verifyAccessToken(token) : null;
   if (!userId) return { token, user: null };
-  return { token, user: await prisma.user.findUnique({ where: { id: userId }, select: publicUser }) };
+  return { token, user: await sessionUser(userId) };
 }
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const { token, user } = await bearerUser(req);

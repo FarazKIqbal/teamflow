@@ -1,40 +1,22 @@
-# Multi-stage Dockerfile for TeamFlow API
-# Stage 1: Install dependencies
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS build
 WORKDIR /app
+RUN apk add --no-cache openssl
 COPY package*.json ./
-RUN npm install --omit=dev
-
-# Stage 2: Build application
-FROM node:20-alpine AS build
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
 COPY prisma ./prisma
-COPY tsconfig.build.json ./
-COPY tsconfig.json ./
+RUN npm ci
+COPY tsconfig*.json ./
 COPY src ./src
-RUN npx prisma generate
-RUN npx tsc -p tsconfig.build.json
+RUN npm run build && npm prune --omit=dev
 
-# Stage 3: Run production (non-root user)
-FROM node:20-alpine AS runner
+FROM node:22-alpine
 WORKDIR /app
-
-# Create non-root user
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-
-# Copy built distribution from build stage
+RUN apk add --no-cache openssl
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-
-# Set proper permissions for non-root user
-RUN chown -R appuser:appgroup /app
-USER appuser
-
-# Healthcheck for the API service
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:4000/api/health || exit 1
-
+COPY package*.json ./
+COPY prisma ./prisma
+USER node
+HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=3 \
+  CMD wget -q -O - http://127.0.0.1:4000/health/ready || exit 1
 EXPOSE 4000
-
-# Start the server
 CMD ["node", "dist/src/server.js"]

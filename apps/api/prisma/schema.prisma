@@ -42,6 +42,12 @@ model User {
   activities  Activity[]
   refreshTokens RefreshToken[]
   passwordResets PasswordResetToken[]
+  guestExpiresAt DateTime?
+  guestKey String? @unique
+  guestWorkspaceId String? @unique
+  personalTasks PersonalTask[]
+  plans DailyPlan[]
+  @@index([guestExpiresAt])
 }
 
 model Workspace {
@@ -100,6 +106,8 @@ model Task {
   assignee    User? @relation("Assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   creator     User @relation("Creator", fields: [creatorId], references: [id])
   comments    Comment[]
+  completedAt DateTime?
+  plans       DailyPlan[]
   @@index([projectId, status, order])
   @@index([assigneeId, dueDate])
   @@index([title])
@@ -192,4 +200,33 @@ model PasswordResetToken {
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId])
+}
+
+model PersonalTask {
+  id          String       @id @default(cuid())
+  ownerId     String
+  title       String
+  description String?
+  priority    TaskPriority @default(MEDIUM)
+  dueDate     DateTime?    @db.Date
+  completedAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @default(now()) @updatedAt
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  plans       DailyPlan[]
+  @@index([ownerId, dueDate])
+}
+
+model DailyPlan {
+  id             String        @id @default(cuid())
+  userId         String
+  personalTaskId String?
+  taskId         String?
+  plannedFor     DateTime      @db.Date
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  personalTask   PersonalTask? @relation(fields: [personalTaskId], references: [id], onDelete: Cascade)
+  task           Task?         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  @@unique([userId, personalTaskId])
+  @@unique([userId, taskId])
+  @@index([userId, plannedFor])
 }

@@ -1,0 +1,23 @@
+.landing{min-height:100svh;background:radial-gradient(ellipse at 86% 42%,#e1e4ff,transparent 52%),#fafbff;color:#19223c;padding:0 7vw}
+.landing header,.landing section,.landing header b,.landing a,.landing button,.landing div,.landing aside p{display:flex;align-items:center;gap:10px}
+.landing header,.landing section,.landing aside div{justify-content:space-between;max-width:1230px;margin:auto}
+.landing header{padding:30px 0;border-bottom:1px solid #dce1ed}
+.landing header b{font-size:23px;letter-spacing:-1px}
+.landing header svg,.landing small{color:#5144ba}
+.landing section{min-height:76vh;gap:6vw;padding:60px 0}
+.landing article{flex:1}
+.landing h1{font-size:clamp(44px,5.6vw,88px);line-height:1.02;letter-spacing:-.064em;margin:24px 0}
+.landing article p{font-size:19px;line-height:1.6;max-width:460px;color:#4e5974;margin:0 0 32px}
+.landing a,.landing button{font-weight:600;font-size:15px;color:inherit;text-decoration:none}
+.landing button,.landing article a{padding:15px 20px;border-radius:11px;border:1px solid #cbd0e2;background:white}
+.landing button{color:white;background:#5144bd;border-color:#5144bd}
+.landing button:hover{background:#4334a6}
+.landing a:hover{text-decoration:underline}
+.landing footer{font-size:13px;line-height:1.6;margin-top:18px;color:#535d78}
+.landing aside{width:min(43vw,500px);border:1px solid #dce1ef;background:#fff;padding:32px;border-radius:24px;box-shadow:0 24px 65px #34427d1c}
+.landing aside b{font-size:28px;letter-spacing:-1px}
+.landing small{font-weight:700;letter-spacing:.1em;font-size:11px;display:block;margin-top:28px}
+.landing aside p{margin:0;padding:18px 0;border-bottom:1px solid #eef0f5;font-size:15px;font-weight:500}
+.landing aside svg{width:18px;color:#7581a2;flex-shrink:0}
+.landing em,.landing aside span{font-size:12px;color:#504ba5;background:#f1f0ff;padding:5px 9px;border-radius:7px;margin-left:auto;font-style:normal}
+@media(max-width:850px){.landing section{flex-direction:column;align-items:stretch;padding:32px 0}.landing aside{width:100%;padding:20px}.landing article div{flex-wrap:wrap}.landing button,.landing article a{padding:13px}.landing aside p{font-size:14px}.landing article p{font-size:17px}}

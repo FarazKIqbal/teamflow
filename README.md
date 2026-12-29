@@ -1,59 +1,65 @@
 # TeamFlow
 
-**A collaborative workspace for modern software teams to plan, build and ship great work together.**
+Plan your day across software projects and keep personal reminders private. **Today** collects overdue work, deadlines and tasks you choose to work on. Move a reminder into a project when you want everyone in its workspace to see it.
 
-[![License](https://img.shields.io/badge/License-MIT-06995F?style=for-the-badge)](LICENSE)
+![TeamFlow Daily list in a temporary workspace](docs/today.png)
 
-[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A518-339933?style=for-the-badge&logoColor=white)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-%E2%89%A55.7-3178C6?style=for-the-badge&logoColor=white)](https://www.typescriptlang.org/)
-[![Next.js](https://img.shields.io/badge/Next.js-%E2%89%A515-000000?style=for-the-badge&logoColor=white)](https://nextjs.org/)
-[![Express](https://img.shields.io/badge/Express-%E2%89%A55-404D12?style=for-the-badge&logoColor=white)](https://expressjs.com/)
-[![Prisma](https://img.shields.io/badge/Prisma-%E2%89%A56-3D6A9C?style=for-the-badge&logoColor=white)](https://prisma.io/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logoColor=white)](https://www.postgresql.org/)
-[![Socket.IO](https://img.shields.io/badge/Socket.IO-%E2%89%A54-010101?style=for-the-badge&logoColor=white)](https://socket.io/)
-[![vitest](https://img.shields.io/badge/vitest-%E2%89%A53-6E9F31?style=for-the-badge&logoColor=white)](https://vitest.dev/)
-[![Docker](https://img.shields.io/badge/Docker-24-2496ED?style=for-the-badge&logoColor=white)](https://www.docker.com/)
+## Quickstart
 
----
+Install Git and Docker Desktop or Docker Engine with Compose v2.24.4 or newer. Start Docker and open a terminal.
 
-## What Is This
+```sh
+git clone https://github.com/FarazKIqbal/teamflow.git
+cd teamflow
+```
 
-TeamFlow is a fullstack workspace collaboration platform that unifies task management, project organization, team communication, and workspace administration in a single integrated application. Built with a modern TypeScript/Node.js API and Next.js web frontend, it enables teams to coordinate work, track progress, and manage projects together — replacing fragmented tooling with one cohesive environment.
+Run **one** setup command in that folder.
 
-The platform provides:
+| Platform | Command |
+| --- | --- |
+| Windows PowerShell | `.\scripts\setup.ps1` |
+| Linux or macOS | `sh scripts/setup.sh` |
 
-- **Task management** with drag-and-drop reordering via `@dnd-kit/sortable`, status/priority filtering, assignee selection, due dates, labels, and real-time comment updates via Socket.IO
-- **Project CRUD** with role-based access control (OWNER/ADMIN/MEMBER/VIEWER), last-owner protection, and workspace-level permissions enforced on the server
-- **Workspace management** with member invites (7-day expiry, single-use tokens), role changes, and removal safeguards (prevents demoting the last owner, blocks admin→owner promotion)
-- **Authentication** with JWT access tokens, refresh token rotation (revokedAt tracking, single-winner transaction), and silent background refresh every 3 minutes in the web app
-- **Password reset flow** with single-use hashed tokens stored in DB, email delivery via nodemailer
-- **Audit logging** of all workspace-level changes (create, update, member role changes, invite acceptance, project deletion)
+Setup creates local secrets on the first run and leaves an existing `.env` untouched. Keep this file private. Then run
 
-TeamFlow is designed for software teams who need a lightweight yet complete workspace without enterprise-grade complexity. The web application compiles 0 TypeScript errors (down from 11, all resolved by removing `onDragEnd` from `@dnd-kit/sortable` SortableContext), and all test suites pass (17/17 policy + 33/33 integration tests).
+```sh
+docker compose up --build -d --wait
+```
 
----
+Open [localhost:3000](http://localhost:3000). Create an account, name a workspace and give your first project a short key such as UI. Assign yourself a task due today. Capture a private reminder in **Personal inbox**. In **Today**, plan it, complete it or move it to a project. Planning a shared task never changes its deadline.
 
-## Why It's Needed
+No cloud account, seed data or mail service is needed. Use a unique password and keep it safe. Invitations and password resets require SMTP in production. Set the SMTP fields in `.env` and recreate the API and worker to enable delivery. Never expose this local configuration to the internet.
 
-Modern teams often juggle disparate tools — a ticket system here, a project board there, separate chat and file storage. TeamFlow consolidates the essential collaboration primitives (task tracking, project organization, team membership, and authentication) into one integrated platform. By unifying these capabilities, teams spend less time switching between tools and more time shipping work together.
+## Try the temporary demo locally
 
-The project addresses the gap between lightweight todo apps and heavyweight PM platforms: it provides enough structure to keep work visible and assignable, without the overhead of configuring custom workflows, fields, or administrative overhead.
+From a fresh installation with setup complete, run `docker compose -f compose.demo.yaml up --build -d --wait`. Open [localhost:53001](http://localhost:53001) and click **Try demo**. The independent demo database holds sample projects and guest edits for up to 24 hours of access. Physical cleanup can occur later while services are asleep. Use sample data only. Run `docker compose -f compose.demo.yaml down` to stop the demo.
 
----
+## Operate a personal installation
 
-## Quick Start
+- Use `docker compose ps` and `docker compose logs --tail 60 api web` to diagnose startup. Check ports 3000 and 4000 are free and Docker has enough disk space. Keep the original project directory name and database password when reusing a volume.
+- Stop with `docker compose down`. Start with `docker compose up -d --wait`. Never add `-v` unless you intend to erase the volumes.
+- Before an upgrade, save a backup outside the repository. Keep the old revision and settings for recovery. Fetch the new release and run `docker compose up --build -d --wait`. Migrations run on API startup.
+- To back up PostgreSQL, run the following from the project root. Protect the dump like a password.
 
-| Step | Command |
-|------|---------|
-| 1. Install dependencies | `npm install` (root) or `npm install` in `apps/api` and `apps/web` separately |
-| 2. Set up environment | Copy `.env.example` to `.env` and fill in `DATABASE_URL`, `REDIS_URL`, `JWT_ACCESS_SECRET` |
-| 3. Start the stack | `docker compose up -d` (starts API, Web, PostgreSQL, Redis, Worker) |
-| 4. Create first admin | `npm run db:seed` or register at `http://localhost:3000` with a new email |
-| 5. Log in | Visit `http://localhost:3000`, sign in with `demo@teamflow.local / DemoPass123!` |
+```sh
+docker compose exec -T postgres pg_dump -U teamflow -Fc -f /tmp/teamflow.dump teamflow
+docker compose cp postgres:/tmp/teamflow.dump ../teamflow.dump
+```
 
-**Silent token refresh**: The web app automatically refreshes access tokens every 3 minutes in the background — no user interaction required.
+Restore into a separate, empty installation with the same application revision. Run these commands before starting its API. Stop any existing services using the same ports first.
 
----
+```sh
+docker compose up -d --wait postgres
+docker compose cp ../teamflow.dump postgres:/tmp/teamflow.dump
+docker compose exec -T postgres pg_restore --exit-on-error -U teamflow -d teamflow /tmp/teamflow.dump
+docker compose up --build -d --wait
+```
+
+Confirm you can sign in and that your tasks, plans and boards are intact before retiring the previous installation.
+
+## Development
+
+See [architecture and deployment](docs/architecture.md), [API reference](docs/openapi.yaml) and [verification workflow](.github/workflows/verify.yml). Use Node.js 22 for local commands. Run `npm ci` in each app. The browser tests use two isolated Compose projects. Never point integration tests at real data.
 
 ## Installation
 
@@ -65,7 +71,7 @@ The project addresses the gap between lightweight todo apps and heavyweight PM p
 | Seed data | `cd apps/api && npm run db:seed` |
 | Worker (background jobs) | `cd apps/api && npm run worker` |
 
-**Supported runtimes**: Node.js ≥18, npm ≥9, Docker (recommended)
+**Supported runtimes**: Node.js 22, npm ≥9, Docker (recommended)
 
 ---
 
@@ -76,7 +82,7 @@ The project addresses the gap between lightweight todo apps and heavyweight PM p
 
 | Category | Technology |
 |----------|--------|
-| **Runtime** | Node.js ≥18 |
+| **Runtime** | Node.js 22 |
 | **Language** | TypeScript ≥5.7 |
 | **Web Framework** | Next.js ≥15 |
 | **API Framework** | Express ≥5 |
@@ -93,35 +99,35 @@ The project addresses the gap between lightweight todo apps and heavyweight PM p
 
 ---
 
-## License
+## Account and task behavior
 
-MIT. See the [LICENSE](./LICENSE) file for details.
+New users can create their first workspace after registration. Owners and admins can edit the name and slug under Team. My tasks shows assignments across the selected workspace. Today uses the local calendar day. Analytics defaults to UTC unless a time zone is supplied.
+
+The email migration stops if existing accounts share a lowercase email. Resolve those records before retrying the migration. The app never merges accounts automatically.
+
+## Verification
+
+Install dependencies with `npm ci` in each app directory. The browser suite uses local Chrome and Docker Compose 2.24.4 or newer. Run the following from the repository root in PowerShell. The separate verification stack binds to localhost, uses its own volumes and captures mail in worker logs. Only use synthetic accounts here.
+
+```powershell
+docker compose --env-file .env.example -p teamflowverify -f docker-compose.yml -f compose.verify.yaml up -d --build --wait
+# Run createdb once on a new verification volume.
+docker compose --env-file .env.example -p teamflowverify -f docker-compose.yml -f compose.verify.yaml exec -T postgres createdb -U teamflow teamflow_test
+docker compose -f compose.demo.yaml up -d --build --wait
+$env:DEMO_URL = 'http://localhost:53001'
+Set-Location apps/api
+$env:TEST_DATABASE_URL = 'postgresql://teamflow:teamflow_dev@127.0.0.1:55432/teamflow_test'
+$env:JWT_ACCESS_SECRET = 'verification-only-access-key'
+npm run prisma:generate
+npm run typecheck
+npm test
+Set-Location ../web
+npm run lint
+npm run test:e2e
+Set-Location ../..
+docker compose --env-file .env.example -p teamflowverify -f docker-compose.yml -f compose.verify.yaml down
+```
+
+The API tests migrate and clear the database named by `TEST_DATABASE_URL`. Its name must end in `_test` and differ from the application database. Without it, the database suite is skipped.
 
 ---
-
-## Verification Status
-
-| Check | Result |
-|-------|--------|
-| Web typecheck | **0 errors** (down from 11) |
-| API typecheck | passes cleanly |
-| API policy tests | **17/17 pass** |
-| API integration tests | **33/33 pass** (16 DB tests skipped) |
-| Docker compose | All 5 containers running |
-| Web build | `npm run build` completes successfully |
-
----
-
-<div align="center">
-
-![TeamFlow workspace UI](assets/readme-images/cover.webp =x500x alt="TeamFlow project view — task list with drag-and-drop reorder, status/priority filters, and team sidebar")
-
-</div>
-
----
-
-<div align="center">
-
-*Photo by [Austin Distel](https://unsplash.com/photos/ShgkiOCdRcA) on [Unsplash](https://unsplash.com)*
-
-</div>

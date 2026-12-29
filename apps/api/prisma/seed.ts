@@ -18,7 +18,7 @@ async function main() {
   ] as const;
   for (let i=0;i<items.length;i++) {
     const [title,status,priority] = items[i];
-    await prisma.task.upsert({ where: { id: `demo-task-${i+1}` }, update: {}, create: { id: `demo-task-${i+1}`, title, status, priority, order: i, projectId: project.id, creatorId: user.id, labels: i%2 ? ["frontend"] : ["product"] } });
+    await prisma.task.upsert({ where: { id: `demo-task-${i+1}` }, update: {}, create: { id: `demo-task-${i+1}`, title, status, priority, order: await prisma.task.count({ where: { projectId: project.id, status } }), projectId: project.id, creatorId: user.id, labels: i%2 ? ["frontend"] : ["product"] } });
   }
   console.log("Seeded demo workspace. Login: demo@teamflow.local / DemoPass123!");
 }

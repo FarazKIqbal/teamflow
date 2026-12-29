@@ -3,7 +3,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: teamflow
-      POSTGRES_PASSWORD: teamflow_dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-teamflow_dev}
       POSTGRES_DB: teamflow
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -28,35 +28,38 @@ services:
     build: ./apps/api
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://teamflow:teamflow_dev@postgres:5432/teamflow?schema=public
+      DATABASE_URL: postgresql://teamflow:${POSTGRES_PASSWORD:-teamflow_dev}@postgres:5432/teamflow?schema=public
       REDIS_URL: redis://redis:6379
       WEB_ORIGIN: http://localhost:3000
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: sh -c "npx prisma generate && npm run start"
+    command: sh -c "npm run db:migrate && npm run start"
 
   worker:
     build: ./apps/api
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://teamflow:teamflow_dev@postgres:5432/teamflow?schema=public
+      DATABASE_URL: postgresql://teamflow:${POSTGRES_PASSWORD:-teamflow_dev}@postgres:5432/teamflow?schema=public
       REDIS_URL: redis://redis:6379
     depends_on:
-      - api
-      - redis
-    command: npm run worker
+      api:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    command: node dist/src/worker.js
 
   web:
-    build: ./apps/web
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:4000
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - api
 

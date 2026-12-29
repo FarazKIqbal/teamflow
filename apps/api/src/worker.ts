@@ -1,6 +1,7 @@
 import "dotenv/config";
-import { Worker } from "bullmq";
-import { redis } from "./redis.js";
+if (process.env.TEAMFLOW_MODE === "demo") process.exit(0);
+const { Worker } = await import("bullmq");
+const { redis } = await import("./redis.js");
 
 const worker = new Worker("teamflow-mail", async job => {
   const { to, subject, text } = job.data as { to: string; subject: string; text: string };

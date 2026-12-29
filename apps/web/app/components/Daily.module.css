@@ -1,0 +1,125 @@
+.daily {
+  --violet: #6052d6;
+  --quiet: #626b81;
+  --stroke: #e5e7ef;
+  max-width: 1330px;
+  margin: auto;
+  line-height: 1.45;
+  color: #20243a;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.daily :is(h1,h2,p,dl,dd) { margin: 0; }
+.daily h1 { font: 800 34px/1.15 Manrope, sans-serif; letter-spacing: -1.4px; }
+.daily h2 { display: flex; align-items: center; gap: 9px; font: 750 16px Manrope, sans-serif; letter-spacing: -.35px; }
+.daily p { color: var(--quiet); font-size: 13px; }
+.daily button, .daily select, .daily input, .daily textarea {
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid #dcdfe9;
+  border-radius: 9px;
+  color: inherit;
+  font-size: 13px;
+  max-width: 100%;
+  min-width: 0;
+}
+.daily button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: none;
+  background: transparent;
+  color: var(--quiet);
+  font-weight: 600;
+  padding: 8px;
+  flex: none;
+}
+.daily button:hover:not(:disabled), .daily .soft { background: #efedff; color: #5243bf; }
+.daily button:disabled { opacity: .6; cursor: default; }
+.daily :is(button,select,input,textarea):focus-visible { outline: 3px solid #8075ef; outline-offset: 2px; }
+.daily .primary { background: var(--violet); color: white; padding: 11px 16px; box-shadow: 0 2px 4px #3a23ae1a; }
+.daily .primary:hover:not(:disabled) { background: #5143bc; color: white; }
+.heading, .actions, .meta, .source, .row { display: flex; align-items: center; gap: 10px; }
+.heading { justify-content: space-between; flex-wrap: wrap; }
+.heading p { margin-top: 7px; font-size: 14px; }
+.actions { flex-wrap: wrap; }
+.actions select { max-width: 210px; }
+.daily > :is(.layout,.stack) { margin-top: 28px; }
+.layout { display: grid; grid-template-columns: minmax(0,1fr) 316px; gap: clamp(18px,2vw,28px); }
+.stack { display: flex; flex-direction: column; min-width: 0; gap: 17px; }
+.panel { border-radius: 15px; background: white; border: 1px solid var(--stroke); box-shadow: 0 3px 12px #22224003; }
+.panel > h2 { padding: 16px 20px 13px; }
+.panel > h2 svg:not([color]) { color: var(--violet); }
+.panel h2 span { font-size: 12px; background: #f1f3f8; color: var(--quiet); padding: 2px 7px; border-radius: 6px; }
+.row, .empty { padding: 12px 18px; border-top: 1px solid #eff0f6; }
+.row { min-height: 70px; gap: 12px; }
+.row:hover { background: #fbfbff; border-radius: inherit; }
+.row .check { width: 23px; height: 23px; border: 1.6px solid #a5acc2; border-radius: 50%; padding: 0; }
+.row .check[data-done=true] { background: #258771; color: white; border-color: transparent; }
+.row .check:hover:not(:disabled) { border-color: var(--violet); }
+.task { min-width: 0; flex: 1; font-weight: 600; }
+.finished { text-decoration: line-through; color: var(--quiet); }
+.meta, .due, .source, .late { color: var(--quiet); font-size: 12px; font-weight: 400; }
+.meta { flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+.source { gap: 6px; }
+.source i { border-radius: 3px; width: 8px; height: 8px; }
+.source i, .source svg { flex: none; }
+.late { color: #b83041; }
+.pad { padding: 19px; }
+.pad p { margin-top: 5px; }
+.sunrise {
+  height: 105px;
+  border-radius: 14px 14px 0 0;
+  background:
+    radial-gradient(ellipse 92% 63% at 82% 127%, #5854a2 99%, transparent 100%),
+    radial-gradient(ellipse 75% 66% at 0% 117%, #7971bd 99%, transparent 100%),
+    radial-gradient(ellipse 65% 65% at 99% 116%, #9f8ed6 99%, transparent 100%),
+    radial-gradient(ellipse 70% 61% at 20% 123%, #b8a4e3 99%, transparent 100%),
+    radial-gradient(circle 22px at 60% 55%, #fff8d3 96%, transparent),
+    linear-gradient(#d9d6fc, #ffdcce 55%, #ffc08e);
+}
+.review { border-top: 1px solid var(--stroke); margin-top: 14px; padding-top: 14px; font-size: 13px; }
+.review .source { margin-top: 4px; }
+.review .actions { gap: 4px; margin-top: 9px; }
+.review button { font-size: 12px; padding: 7px; }
+.pad progress { appearance: none; display: block; width: 100%; height: 7px; margin: 15px 0 9px; border: 0; border-radius: 9px; overflow: hidden; background: #efeff6; accent-color: var(--violet); }
+.pad progress::-webkit-progress-bar { background: #efeff6; }
+.pad progress::-webkit-progress-value { background: var(--violet); }
+.dialog {
+  width: min(440px,calc(100% - 28px));
+  max-height: 90dvh;
+  padding: 22px;
+  border: 0;
+  border-radius: 16px;
+  color: inherit;
+  box-shadow: 0 16px 58px #20243a29;
+}
+.dialog::backdrop { background: #20243a66; }
+.dialog fieldset, .dialog form, .dialog label { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.dialog fieldset { border: 0; margin: 14px 0 0; padding: 0; min-width: 0; }
+.dialog label { gap: 5px; font-size: 13px; font-weight: 600; }
+.dialog :is(input,textarea,select) { width: 100%; font-weight: 400; }
+.dialog textarea { resize: vertical; }
+.dialog .danger, .daily .error, .error { color: #ab2435; background: #fff1f1; padding: 10px; border-radius: 8px; margin-top: 12px; }
+.preview dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 6px 14px; background: #f7f8fc; padding: 13px; border-radius: 10px; margin: 14px 0; font-size: 13px; }
+.preview dt { color: var(--quiet); }
+.preview dd { white-space: pre-wrap; }
+@container (max-width: 850px) {
+  .layout { grid-template-columns: minmax(0,1fr); }
+  .layout aside { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(290px,100%),1fr)); align-items: start; }
+}
+@container (max-width: 560px) {
+  .heading > .actions { width: 100%; margin-top: 5px; }
+  .actions select { flex: 1; max-width: none; }
+  .daily h1 { font-size: 28px; }
+  .daily > :is(.layout,.stack) { margin-top: 18px; }
+  .row { display: grid; grid-template-columns: 25px minmax(0,1fr) auto; gap: 5px 9px; padding: 13px; }
+  .row .check { width: 25px; height: 25px; }
+  .row .task { grid-area: 1 / 2; }
+  .row > :is(.due,.late) { grid-area: 2 / 2; }
+  .row > button:last-child { grid-area: 1 / 3; min-height: 39px; }
+  .row .soft { grid-area: 2 / 3; }
+  .panel > h2 { padding: 14px; }
+  .dialog :is(input,select,textarea) { font-size: 16px; }
+}

@@ -1,5 +1,5 @@
-"use client";
-import { useState } from "react";
+﻿"use client";
+
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { Task } from "../../lib/api";
@@ -7,13 +7,12 @@ import { MessageSquare, MoreHorizontal, GripVertical } from "lucide-react";
 
 interface TaskCardProps {
   task: Task;
+  onOpen: (task: Task) => void;
   projectKey: string;
   onStatusChange: (task: Task, newStatus: string) => void;
 }
 
-export function TaskCard({ task, projectKey, onStatusChange }: TaskCardProps) {
-  const [isDragging, setIsDragging] = useState(false);
-
+export function TaskCard({ onOpen, task, projectKey, onStatusChange }: TaskCardProps) {
   const {
     attributes,
     listeners,
@@ -31,20 +30,20 @@ export function TaskCard({ task, projectKey, onStatusChange }: TaskCardProps) {
 
   return (
     <article
+      suppressHydrationWarning
       ref={setNodeRef}
       style={style}
       className={`task-card ${isSortableDragging ? "dragging" : ""}`}
-      {...attributes}
-      {...listeners}
+      onClick={() => onOpen(task)}
     >
       <div className="task-card-top">
+        <button type="button" onClick={e=>e.stopPropagation()} className="drag-handle" {...attributes} {...listeners} aria-label={"Drag " + task.title}>
+          <GripVertical size={16} />
+        </button>
         <span className="task-key">{projectKey}-{task.id.slice(-3).toUpperCase()}</span>
-        <button className="icon-btn" type="button" onClick={(e) => e.stopPropagation()}>
+        <button className="icon-btn" type="button" aria-label={"Open " + task.title}>
           <MoreHorizontal size={15} />
         </button>
-      </div>
-      <div className="drag-handle" {...attributes} {...listeners}>
-        <GripVertical size={16} />
       </div>
       <h3>{task.title}</h3>
       {task.description && <p>{task.description}</p>}
@@ -68,7 +67,7 @@ export function TaskCard({ task, projectKey, onStatusChange }: TaskCardProps) {
         <span className="task-meta">
           <MessageSquare size={13} /> {task._count?.comments ?? 0}
         </span>
-        <select
+        <select onClick={e=>e.stopPropagation()}
           aria-label={`Move ${task.title}`}
           value={task.status}
           onChange={(e) => {
