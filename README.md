@@ -2,6 +2,8 @@
 
 TeamFlow is a self-hosted daily planner for software teams that brings tasks from multiple projects into one view while keeping personal reminders private.
 
+![Node.js 22](https://img.shields.io/badge/Node.js%2022-253043?style=flat&logo=nodedotjs&logoColor=white) ![npm](https://img.shields.io/badge/npm-253043?style=flat&logo=npm&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-253043?style=flat&logo=typescript&logoColor=white) ![Next.js](https://img.shields.io/badge/Next.js-253043?style=flat&logo=next.js&logoColor=white) ![React](https://img.shields.io/badge/React-253043?style=flat&logo=react&logoColor=white) ![Express](https://img.shields.io/badge/Express-253043?style=flat&logo=express&logoColor=white) ![Socket.IO](https://img.shields.io/badge/Socket.IO-253043?style=flat&logo=socket.io&logoColor=white) ![dnd kit](https://img.shields.io/badge/dnd%20kit-253043?style=flat) ![Lucide](https://img.shields.io/badge/Lucide-253043?style=flat) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-253043?style=flat&logo=postgresql&logoColor=white) ![Prisma](https://img.shields.io/badge/Prisma-253043?style=flat&logo=prisma&logoColor=white) ![Redis](https://img.shields.io/badge/Redis-253043?style=flat&logo=redis&logoColor=white) ![ioredis](https://img.shields.io/badge/ioredis-253043?style=flat) ![BullMQ](https://img.shields.io/badge/BullMQ-253043?style=flat) ![JWT](https://img.shields.io/badge/JWT-253043?style=flat&logo=jsonwebtokens&logoColor=white) ![bcryptjs](https://img.shields.io/badge/bcryptjs-253043?style=flat) ![Zod](https://img.shields.io/badge/Zod-253043?style=flat&logo=zod&logoColor=white) ![Helmet](https://img.shields.io/badge/Helmet-253043?style=flat) ![CORS](https://img.shields.io/badge/CORS-253043?style=flat) ![express-rate-limit](https://img.shields.io/badge/express--rate--limit-253043?style=flat) ![dotenv](https://img.shields.io/badge/dotenv-253043?style=flat) ![Docker](https://img.shields.io/badge/Docker-253043?style=flat&logo=docker&logoColor=white) ![Docker Compose](https://img.shields.io/badge/Docker%20Compose-253043?style=flat&logo=docker&logoColor=white) ![tsx](https://img.shields.io/badge/tsx-253043?style=flat) ![Vitest](https://img.shields.io/badge/Vitest-253043?style=flat&logo=vitest&logoColor=white) ![Playwright](https://img.shields.io/badge/Playwright-253043?style=flat) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-253043?style=flat&logo=githubactions&logoColor=white) ![Nodemailer (optional)](https://img.shields.io/badge/Nodemailer%20%28optional%29-253043?style=flat) [![MIT License](https://img.shields.io/badge/License-MIT-253043)](LICENSE)
+
 **[Try the live demo](https://teamflow-faraz.vercel.app/)** · [Run locally](#quickstart) · [Architecture](docs/architecture.md)
 
 Choose **Try demo** for a private sample workspace. No signup is required. Use sample data only. Guest access expires after 24 hours.
@@ -83,25 +85,6 @@ Use Node.js 22 and npm 9 or newer. Run each command from the relevant app direct
 | Seed data | `npm run db:seed` |
 | Worker (background jobs) | `npm run worker` |
 
-## Technology stack
-
-<details>
-<summary>Show runtime, frameworks, services and development tools</summary>
-
-![Node.js 22](https://img.shields.io/badge/Node.js%2022-374151) ![npm](https://img.shields.io/badge/npm-374151) ![TypeScript](https://img.shields.io/badge/TypeScript-374151)
-
-![Next.js](https://img.shields.io/badge/Next.js-245682) ![React](https://img.shields.io/badge/React-245682) ![Express](https://img.shields.io/badge/Express-245682) ![Socket.IO](https://img.shields.io/badge/Socket.IO-245682) ![dnd kit](https://img.shields.io/badge/dnd%20kit-245682) ![Lucide](https://img.shields.io/badge/Lucide-245682)
-
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-23635b) ![Prisma](https://img.shields.io/badge/Prisma-23635b) ![Redis](https://img.shields.io/badge/Redis-23635b) ![ioredis](https://img.shields.io/badge/ioredis-23635b) ![BullMQ](https://img.shields.io/badge/BullMQ-23635b)
-
-![JWT](https://img.shields.io/badge/JWT-475569) ![bcryptjs](https://img.shields.io/badge/bcryptjs-475569) ![Zod](https://img.shields.io/badge/Zod-475569) ![Helmet](https://img.shields.io/badge/Helmet-475569) ![CORS](https://img.shields.io/badge/CORS-475569) ![express-rate-limit](https://img.shields.io/badge/express--rate--limit-475569) ![dotenv](https://img.shields.io/badge/dotenv-475569)
-
-![Docker](https://img.shields.io/badge/Docker-384777) ![Docker Compose](https://img.shields.io/badge/Docker%20Compose-384777) ![tsx](https://img.shields.io/badge/tsx-384777) ![Vitest](https://img.shields.io/badge/Vitest-384777) ![Playwright](https://img.shields.io/badge/Playwright-384777) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-384777)
-
-![Nodemailer (optional)](https://img.shields.io/badge/Nodemailer%20%28optional%29-666666)
-
-</details>
-
 ## Account and task behavior
 
 New users can create their first workspace after registration. Owners and admins can edit the name and slug under Team. My tasks shows assignments across the selected workspace. Today uses the local calendar day. Analytics defaults to UTC unless a time zone is supplied.
@@ -143,4 +126,4 @@ Report vulnerabilities privately to the maintainer. Keep credentials, session to
 
 ## License
 
-This repository does not yet specify a license.
+TeamFlow is licensed under the [MIT License](LICENSE).
