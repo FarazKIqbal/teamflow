@@ -1,10 +1,16 @@
 # TeamFlow
 
-**[Try the live demo](https://teamflow-faraz.vercel.app/)** · [Run it yourself](#quickstart)
+TeamFlow is a self-hosted daily planner for software teams that brings tasks from multiple projects into one view while keeping personal reminders private.
 
-Choose **Try demo** to open an isolated sample workspace. No signup is required. Use sample data only. Guest access expires after 24 hours.
+**[Try the live demo](https://teamflow-faraz.vercel.app/)** · [Run locally](#quickstart) · [Architecture](docs/architecture.md)
 
-Plan your day across software projects and keep personal reminders private. **Today** collects overdue work, deadlines and tasks you choose to work on. Move a reminder into a project when you want everyone in its workspace to see it.
+Choose **Try demo** for a private sample workspace. No signup is required. Use sample data only. Guest access expires after 24 hours.
+
+## Plan a day across projects
+
+Open **Today** to see overdue tasks, tasks due today and work you picked for the day. For example, plan a Friday release task for Wednesday without changing the deadline your team sees.
+
+Keep “Draft release notes” in **Personal inbox** until you want to share it. Moving it into a project makes it visible to everyone in that workspace.
 
 ![TeamFlow Daily list in a temporary workspace](docs/today.png)
 
@@ -65,43 +71,36 @@ Confirm you can sign in and that your tasks, plans and boards are intact before 
 
 See [architecture and deployment](docs/architecture.md), [API reference](docs/openapi.yaml) and [verification workflow](.github/workflows/verify.yml). Use Node.js 22 for local commands. Run `npm ci` in each app. The browser tests use two isolated Compose projects. Never point integration tests at real data.
 
-## Installation
+### Component commands
+
+Use Node.js 22 and npm 9 or newer. Run each command from the relevant app directory (`apps/web` for the web app and `apps/api` for everything else) after installing dependencies. Build with `npm run build` before starting a production server.
 
 | Component | Command |
 |-----------|---------|
-| API server | `cd apps/api && npm run dev` (development) or `npm start` (production) |
-| Web app | `cd apps/web && npm run dev` (development) or `npm start` (production) |
-| Database migrations | `cd apps/api && npm run db:migrate` |
-| Seed data | `cd apps/api && npm run db:seed` |
-| Worker (background jobs) | `cd apps/api && npm run worker` |
+| API server | `npm run dev` (development) or `npm start` (production) |
+| Web app | `npm run dev` (development) or `npm start` (production) |
+| Database migrations | `npm run db:migrate` |
+| Seed data | `npm run db:seed` |
+| Worker (background jobs) | `npm run worker` |
 
-**Supported runtimes**: Node.js 22, npm ≥9, Docker (recommended)
-
----
-
-## Technology Stack
+## Technology stack
 
 <details>
-<summary>Show stack badges</summary>
+<summary>Show runtime, frameworks, services and development tools</summary>
 
-| Category | Technology |
-|----------|--------|
-| **Runtime** | Node.js 22 |
-| **Language** | TypeScript ≥5.7 |
-| **Web Framework** | Next.js ≥15 |
-| **API Framework** | Express ≥5 |
-| **ORM** | Prisma ≥6 |
-| **Database** | PostgreSQL |
-| **Real-time** | Socket.IO ≥4 |
-| **Drag-and-drop** | @dnd-kit/sortable ≥9, @dnd-kit/core ≥6 |
-| **Authentication** | JWT, bcryptjs |
-| **Email** | nodemailer, bullmq |
-| **Testing** | vitest ≥3 |
-| **Containerization** | Docker, docker-compose |
+![Node.js 22](https://img.shields.io/badge/Node.js%2022-374151) ![npm](https://img.shields.io/badge/npm-374151) ![TypeScript](https://img.shields.io/badge/TypeScript-374151)
+
+![Next.js](https://img.shields.io/badge/Next.js-245682) ![React](https://img.shields.io/badge/React-245682) ![Express](https://img.shields.io/badge/Express-245682) ![Socket.IO](https://img.shields.io/badge/Socket.IO-245682) ![dnd kit](https://img.shields.io/badge/dnd%20kit-245682) ![Lucide](https://img.shields.io/badge/Lucide-245682)
+
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-23635b) ![Prisma](https://img.shields.io/badge/Prisma-23635b) ![Redis](https://img.shields.io/badge/Redis-23635b) ![ioredis](https://img.shields.io/badge/ioredis-23635b) ![BullMQ](https://img.shields.io/badge/BullMQ-23635b)
+
+![JWT](https://img.shields.io/badge/JWT-475569) ![bcryptjs](https://img.shields.io/badge/bcryptjs-475569) ![Zod](https://img.shields.io/badge/Zod-475569) ![Helmet](https://img.shields.io/badge/Helmet-475569) ![CORS](https://img.shields.io/badge/CORS-475569) ![express-rate-limit](https://img.shields.io/badge/express--rate--limit-475569) ![dotenv](https://img.shields.io/badge/dotenv-475569)
+
+![Docker](https://img.shields.io/badge/Docker-384777) ![Docker Compose](https://img.shields.io/badge/Docker%20Compose-384777) ![tsx](https://img.shields.io/badge/tsx-384777) ![Vitest](https://img.shields.io/badge/Vitest-384777) ![Playwright](https://img.shields.io/badge/Playwright-384777) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-384777)
+
+![Nodemailer (optional)](https://img.shields.io/badge/Nodemailer%20%28optional%29-666666)
 
 </details>
-
----
 
 ## Account and task behavior
 
@@ -109,7 +108,7 @@ New users can create their first workspace after registration. Owners and admins
 
 The email migration stops if existing accounts share a lowercase email. Resolve those records before retrying the migration. The app never merges accounts automatically.
 
-## Verification
+## Tests
 
 Install dependencies with `npm ci` in each app directory. The browser suite uses local Chrome and Docker Compose 2.24.4 or newer. Run the following from the repository root in PowerShell. The separate verification stack binds to localhost, uses its own volumes and captures mail in worker logs. Only use synthetic accounts here.
 
@@ -134,4 +133,14 @@ docker compose --env-file .env.example -p teamflowverify -f docker-compose.yml -
 
 The API tests migrate and clear the database named by `TEST_DATABASE_URL`. Its name must end in `_test` and differ from the application database. Without it, the database suite is skipped.
 
----
+## Contributing
+
+[Report a bug or suggest a change](https://github.com/FarazKIqbal/teamflow/issues). Include steps to reproduce the issue with sample data. For pull requests, describe the behavior you changed and the checks you ran.
+
+## Security
+
+Report vulnerabilities privately to the maintainer. Keep credentials, session tokens and personal data out of issues and screenshots.
+
+## License
+
+This repository does not yet specify a license.
