@@ -1,5 +1,9 @@
 # TeamFlow
 
+**[Try the live demo](https://teamflow-faraz.vercel.app/)** · [Run it yourself](#quickstart)
+
+Choose **Try demo** to open an isolated sample workspace. No signup is required. Use sample data only. Guest access expires after 24 hours.
+
 Plan your day across software projects and keep personal reminders private. **Today** collects overdue work, deadlines and tasks you choose to work on. Move a reminder into a project when you want everyone in its workspace to see it.
 
 ![TeamFlow Daily list in a temporary workspace](docs/today.png)
